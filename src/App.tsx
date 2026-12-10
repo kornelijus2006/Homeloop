@@ -49,7 +49,8 @@ export default function App() {
 
   // A phone that signed in before (or with Google on a new phone) is already linked to a family member.
   useEffect(() => {
-    if (!snap || meId) return
+    // Not right after "I'm not X": the phone was just unlinked and the data may not have caught up yet.
+    if (!snap || meId || sessionStorage.getItem('homeloop-picking')) return
     backend.deviceUserId().then((uid) => {
       const mine = snap.members.find((m) => m.user_id === uid)
       if (mine && familyId) {
@@ -175,6 +176,7 @@ export default function App() {
         members={snap.members}
         onPick={(id) => {
           sessionStorage.setItem(meKey(familyId), id)
+          sessionStorage.removeItem('homeloop-picking')
           localStorage.setItem(meKey(familyId), id)
           setMeId(id)
           setTab('today')
@@ -220,7 +222,10 @@ export default function App() {
             snap={snap}
             me={me}
             now={now}
-            onSwitchMe={() => {
+            onSwitchMe={async () => {
+              // Unlink this phone from that person, or it would pick them again straight away.
+              sessionStorage.setItem('homeloop-picking', '1')
+              await backend.updateMember(me.id, { user_id: null })
               sessionStorage.removeItem(meKey(familyId))
               localStorage.removeItem(meKey(familyId))
               setMeId(null)
