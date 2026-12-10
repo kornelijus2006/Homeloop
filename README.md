@@ -1,60 +1,81 @@
 # Homeloop
 
-**Visa šeima vienoje programėlėje.** Homeloop yra šeimos arba poros programėlė: kalendorius, bendras pirkinių sąrašas, namų darbai su taškais, šaldytuvo lapeliai, gyvas „kur visi“ žemėlapis ir vaikų paėmimai iš mokyklos ar būrelių. Visi telefonai sinchronizuojasi realiu laiku.
+**Visa šeima vienoje programėlėje.** Kalendorius, bendras pirkinių sąrašas, namų darbai su taškais ir kišenpinigiais, šaldytuvo lapeliai, gyvas „Kur visi“ žemėlapis ir vaikų paėmimai. Visi šeimos telefonai sinchronizuojasi realiu laiku.
+
+**Išbandyti:** https://kornelijus2006.github.io/Homeloop/ (telefone galima pridėti į pradžios ekraną, tada atsidaro kaip programėlė)
 
 Skirtumas nuo kitų šeimos programėlių: Homeloop ne tik saugo sąrašus, bet ir pats organizuoja.
 
-- **Kas paims?** Jei paėmimo niekas neprisiėmė likus valandai, Homeloop pats klausia arčiausiai esančio suaugusiojo. Atsako „Negaliu“ arba neatsako per 10 min. → klausia kito pagal atstumą. Niekas negali → aliarmas visiems.
-- **Teisingas darbų paskirstymas.** Neprisiimtus darbus Homeloop paskirsto tam, kas tuo metu turi mažiausiai darbų.
+- **Kas paims?** Jei paėmimo niekas neprisiėmė likus valandai, Homeloop paklausia arčiausiai esančio suaugusiojo. Prašymas ateina pranešimu net su užrakintu telefonu. „Negaliu“ arba 10 min. tylos → klausiamas kitas pagal atstumą. Niekas negali → aliarmas visiems. Sutikusiam primenama valandą prieš.
+- **Teisingas darbų paskirstymas.** Neprisiimtus darbus Homeloop atiduoda tam, kas tuo metu turi mažiausiai darbų.
 
 Sukurta IT109 perlaikymui (Unfair Weekend taisyklės), 2026-12-10 – 2026-12-15.
 
-## Pagrindinis srautas: kas paims
+## Ką moka
 
-1. Suaugęs prideda paėmimą: kas, iš kur, kada.
-2. Bet kuris suaugęs gali paspausti **„Aš paimsiu“**.
-3. Likus 60 min., jei niekas neprisiėmė, artimiausias suaugęs gauna klausimą „Ar gali paimti Gabiją?“ su atstumu ir kelionės laiku.
-4. „Negaliu“ arba 10 min. tylos → klausiamas kitas pagal atstumą.
-5. Visi atsisakė → aliarmas visiems: „Niekas nepaims Gabijos!“
-6. Vaikai mato tik savo paėmimus: kas juos paims.
+| Dalis | Kaip veikia |
+| --- | --- |
+| Prisijungimas | Pirmas ekranas: Google arba el. pašto nuoroda. Tada „Sukurti šeimą“ arba „Turiu šeimos kodą“. Ta pačia paskyra kitame telefone iškart atsidaro ta pati šeima |
+| Kas paims | Paėmimą prideda suaugęs bet kuriai dienai; vaikas gali pats paprašyti, kad jį paimtų. Paimti gali tik suaugę. Vieta – adresas iš paieškos arba tiesiog žodžiai („pas močiutę“): be adreso klausiami visi suaugę iš karto |
+| Darbai | Tik suaugę prideda darbus. Vaiko „atlikta“ laukia tėvų patvirtinimo, tada skiriami taškai. 100 tšk. = 10 € (kursą keičia tėvai), vaikas prašo išmokos, tėvai pažymi „Išmokėjau“ |
+| Kalendorius, pirkiniai, lapeliai | Bendri visai šeimai, keičiasi gyvai visuose telefonuose |
+| Kur visi | Gyva vieta žemėlapyje, kol programėlė atidaryta; saugoma tik paskutinė vieta |
+| Pranešimai | Serveris kas minutę tikrina paėmimus ir siunčia Web Push pranešimus (iPhone – kai Homeloop pridėtas į pradžios ekraną) |
+| Kalbos | Lietuvių ir anglų; kiekvienas telefonas renkasi savo. Šeimos įrašai rodomi skaitytojo kalba |
 
-Logika: `src/lib/escalation.ts` (paėmimai) ir `src/lib/chores.ts` (darbai). Abi grynai funkcinės ir padengtos testais.
+## Kaip tai veikia
+
+- **Taisyklės vienoje vietoje.** Paėmimų logika `src/lib/escalation.ts` yra gryna funkcija: tie patys duomenys visada duoda tą patį sprendimą. Ją naudoja ir programėlė, ir serveris (`supabase/functions/tick`, sukompiliuota iš to paties failo).
+- **Niekas neklausiama du kartus.** Kiekvienas paėmimas turi versijos numerį. Pakeitimas įrašomas tik jei versija nepasikeitė, todėl iš kelių telefonų ir serverio laimi tik vienas.
+- **Serverio laikrodis.** `pg_cron` kas minutę kviečia funkciją `tick`. Ji klausia, pereina prie kito, kelia aliarmą, primena ir siunčia pranešimus. Pranešimų šifravimas (RFC 8291) ir parašas (VAPID, RFC 8292) parašyti su WebCrypto (`src/lib/webpush.ts`). Raktų porą serveris susikuria pats ir laiko lentelėje, kurios niekas kitas neskaito.
+- **Duomenų apsauga.** Supabase eilučių lygio teisės (RLS): telefonas mato tik tos šeimos duomenis, kurios narys yra (`supabase/schema.sql`).
 
 ## Privatumas
 
-- **Gyva vieta** (kaip Life360): kiekvieno šeimos nario, ir vaikų, vieta rodoma skiltyje „Kur visi“. Vieta imama iš telefono GPS, kol Homeloop atidarytas; naršyklė pati paklausia leidimo.
-- Saugoma tik **paskutinė** vieta, be judėjimo istorijos. Ją mato tik ta šeima.
-- Paėmimams vieta naudojama nuspręsti, ko klausti pirmiausia.
-- Kiekvienas telefonas prisijungia anonimiškai; duomenų bazės eilutės lygio saugumas (RLS) leidžia matyti tik tos šeimos duomenis, prie kurios prisijungta su šeimos kodu (`supabase/schema.sql`).
-- Demonstracijoje naudojami tik išgalvoti šeimos nariai.
-- Apribojimas: tinklapis negauna vietos, kai užrakintas telefonas ar uždaryta naršyklė. Sekimui fone reikėtų mobiliosios programėlės (kitas žingsnis).
+- Saugoma tik **paskutinė** kiekvieno nario vieta, be judėjimo istorijos. Ją mato tik ta šeima.
+- Vieta naudojama tik nuspręsti, ko klausti pirmiausia.
+- Apribojimas: tinklapis negauna vietos, kai programėlė uždaryta. Sekimui fone reikėtų App Store programėlės (kitas žingsnis).
+- Privatumo politika: [privacy.html](https://kornelijus2006.github.io/Homeloop/privacy.html).
+
+## Kaip patikrinta
+
+- **62 testai** (`npm test`): paėmimų taisyklės, darbai, kišenpinigiai, datos ir kalbos, prisijungimo klaidos, pranešimų šifravimas (patikrintas su etalonine `http_ece` ir `jose` bibliotekomis).
+- **8 naršyklės testai** (`tests/e2e_*.py`, Playwright): du skirtukai elgiasi kaip du šeimos telefonai. Šeimos kūrimas ir prisijungimas su kodu, sinchronizacija, klausimų eilė, vieta be adreso, darbų patvirtinimas, kišenpinigiai, adresų paieška, anglų kalba.
+- **Serverio testas** (`npm run test:tick`): funkcija `tick` su netikra duomenų baze ir pranešimų paslauga. Klausia arčiausio, po 10 min. kito, aliarmas, priminimas, kalba pagal telefoną, jokių dvigubų pranešimų.
+- Kiekvienas `git push` paleidžia testus ir įkelia svetainę (GitHub Actions). Gyvai išbandyta telefone.
 
 ## Paleidimas
 
 ```bash
 npm install
 npm run dev          # be Supabase: duomenys tik šioje naršyklėje (sinchronizuojasi tarp skirtukų)
-npm test             # logikos testai
-python3 tests/e2e_two_phones.py   # du „telefonai“ naršyklėje: sinchronizacija ir klausimų eilė
+npm test
+npm run test:tick
+python3 tests/e2e_two_phones.py   # reikia veikiančio `npm run dev`
 ```
 
-Su tikra sinchronizacija tarp telefonų:
+Su tikru serveriu:
 
 1. Supabase projekte paleiskite `supabase/schema.sql` (SQL Editor).
-2. Authentication → Sign In / Providers → įjunkite **Anonymous sign-ins**.
-3. Sukurkite `.env.production` (ir/ar `.env.local`):
+2. Authentication → Providers: įjunkite Anonymous, Google (Client ID ir Secret iš Google Cloud) ir Email; URL Configuration: Site URL = svetainės adresas.
+3. `npm run build:tick` ir įkelkite `supabase/functions/tick/dist.js` kaip Edge Function `tick`, išjungus JWT tikrinimą (ji atlieka tik tai, kas tuo metu turi įvykti).
+4. `.env.production`:
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=...
    ```
    Anon raktas skirtas naršyklei; ką juo galima pasiekti, riboja RLS.
 
-Adresas su `?local` visada naudoja vietinį režimą.
+Adresas su `?local` visada naudoja vietinį režimą (be paskyrų).
 
 ## Technologijos
 
-React + TypeScript + Vite, Leaflet + OpenStreetMap, Supabase (Postgres, Realtime, anoniminė autentifikacija), Vitest, Playwright. Talpinama GitHub Pages.
+React + TypeScript + Vite, Leaflet + MapLibre (OpenFreeMap žemėlapiai), Nominatim adresų paieška, Supabase (Postgres, RLS, Realtime, Auth, Edge Functions, pg_cron), Web Push, Vitest, Playwright. Talpinama GitHub Pages.
+
+## AI naudojimas
+
+Kodą rašiau su Claude kaip AI programavimo partneriu. Produkto sprendimai mano: pavadinimas, kalbos, taisyklės (tėvai tvirtina darbus, 100 tšk. = 10 €, vaikai gali prašyti paėmimo, bet paima tik suaugę, priminimas valandą prieš, vieta be adreso), prisijungimo eiga. Didžiausia rizika – kodas, kurio iki galo nesupranti, todėl pagrindinė logika yra mažuose, aiškiai aprašytuose failuose ir padengta testais.
 
 ## Ankstesnis darbas
 
-Iki 2026-12-10 08:00 buvo tik idėja ir interaktyvus vizualinis eskizas („Kartu“ prototipas), sukurtas kaip idėjos iliustracija. Šio repozitorijos kodas parašytas nuo nulio nuo 2026-12-10 08:00.
+Iki 2026-12-10 08:00 buvo tik idėja ir interaktyvus vizualinis eskizas („Kartu“ prototipas), sukurtas kaip idėjos iliustracija. Šios repozitorijos kodas parašytas nuo nulio nuo 2026-12-10 08:00.
