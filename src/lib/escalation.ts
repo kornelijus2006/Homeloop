@@ -1,0 +1,111 @@
+import type { Member, Pickup } from './types'
+
+/** If nobody has claimed a pickup this many minutes before it, PickUpas starts asking. */
+export const ASK_BEFORE_MIN = 60
+/** A parent who doesn't answer within this many minutes is skipped. */
+export const ANSWER_TIMEOUT_MIN = 10
+/** Rough city driving speed used for the "~N min away" estimate. */
+const CITY_KMH = 30
+
+const MIN = 60_000
+
+export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const R = 6371
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(bLat - aLat)
+  const dLng = toRad(bLng - aLng)
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+export function etaMinutes(km: number): number {
+  return Math.max(1, Math.round((km / CITY_KMH) * 60))
+}
+
+export interface RankedParent {
+  member: Member
+  km: number | null
+}
+
+/** Parents ordered nearest-first to the pickup place; parents without a location go last. */
+export function rankParents(parents: Member[], pickup: Pick<Pickup, 'place_lat' | 'place_lng'>): RankedParent[] {
+  return parents
+    .filter((m) => m.role === 'parent')
+    .map((member) => ({
+      member,
+      km:
+        member.lat != null && member.lng != null
+          ? distanceKm(member.lat, member.lng, pickup.place_lat, pickup.place_lng)
+          : null,
+    }))
+    .sort((a, b) => {
+      if (a.km == null && b.km == null) return a.member.name.localeCompare(b.member.name)
+      if (a.km == null) return 1
+      if (b.km == null) return -1
+      return a.km - b.km
+    })
+}
+
+export type NextStep =
+  | { type: 'none' }
+  | { type: 'ask'; memberId: string; skipped: string | null }
+  | { type: 'nobody'; skipped: string | null }
+
+/**
+ * Decide what the pickup needs now. Pure: the same inputs always give the same answer,
+ * so every phone reaches the same decision and the version check stops double-asking.
+ */
+export function nextStep(pickup: Pickup, members: Member[], now: number): NextStep {
+  if (pickup.status === 'claimed' || pickup.status === 'done' || pickup.status === 'nobody') {
+    return { type: 'none' }
+  }
+  const due = Date.parse(pickup.pickup_at)
+  let declined = pickup.declined
+  let skipped: string | null = null
+
+  if (pickup.status === 'asking') {
+    const askedAt = pickup.asked_at ? Date.parse(pickup.asked_at) : now
+    const timedOut = now - askedAt >= ANSWER_TIMEOUT_MIN * MIN
+    if (!timedOut && now < due) return { type: 'none' }
+    if (pickup.asked_member) {
+      skipped = pickup.asked_member
+      declined = [...declined, pickup.asked_member]
+    }
+  } else if (now < due - ASK_BEFORE_MIN * MIN) {
+    return { type: 'none' }
+  }
+
+  if (now >= due) return { type: 'nobody', skipped }
+
+  const next = rankParents(members, pickup).find((r) => !declined.includes(r.member.id))
+  if (!next) return { type: 'nobody', skipped }
+  return { type: 'ask', memberId: next.member.id, skipped }
+}
+
+/** Fields to write for a step; null when nothing changes. */
+export function applyStep(pickup: Pickup, step: NextStep, nowIso: string): Partial<Pickup> | null {
+  if (step.type === 'none') return null
+  const declined = step.skipped && !pickup.declined.includes(step.skipped)
+    ? [...pickup.declined, step.skipped]
+    : pickup.declined
+  if (step.type === 'nobody') {
+    return { status: 'nobody', asked_member: null, asked_at: null, declined }
+  }
+  return { status: 'asking', asked_member: step.memberId, asked_at: nowIso, declined }
+}
+
+/** A parent answers "no" to the question: move on to the next parent straight away. */
+export function decline(pickup: Pickup, memberId: string, members: Member[], now: number): Partial<Pickup> {
+  const declined = pickup.declined.includes(memberId) ? pickup.declined : [...pickup.declined, memberId]
+  const after: Pickup = { ...pickup, declined, status: 'open', asked_member: null, asked_at: null }
+  const due = Date.parse(pickup.pickup_at)
+  const next = rankParents(members, after).find((r) => !declined.includes(r.member.id))
+  if (!next || now >= due) return { status: 'nobody', asked_member: null, asked_at: null, declined }
+  return { status: 'asking', asked_member: next.member.id, asked_at: new Date(now).toISOString(), declined }
+}
+
+export function claim(memberId: string): Partial<Pickup> {
+  return { status: 'claimed', claimed_by: memberId, asked_member: null, asked_at: null }
+}

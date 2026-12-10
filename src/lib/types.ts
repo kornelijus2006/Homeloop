@@ -1,0 +1,58 @@
+export type Role = 'parent' | 'child'
+
+export interface Family {
+  id: string
+  name: string
+  code: string
+  /** Demo clock: minutes added to real time, shared by every phone in the family. */
+  clock_offset_min: number
+}
+
+export interface Member {
+  id: string
+  family_id: string
+  name: string
+  role: Role
+  color: string
+  /** Only parents share a location, and only for pickups. Children are never located. */
+  lat: number | null
+  lng: number | null
+  loc_label: string | null
+  loc_at: string | null
+}
+
+export type PickupStatus = 'open' | 'asking' | 'claimed' | 'done' | 'nobody'
+
+export interface Pickup {
+  id: string
+  family_id: string
+  child_id: string
+  place_name: string
+  place_lat: number
+  place_lng: number
+  pickup_at: string
+  status: PickupStatus
+  claimed_by: string | null
+  asked_member: string | null
+  asked_at: string | null
+  declined: string[]
+  version: number
+  created_at: string
+}
+
+export interface Item {
+  id: string
+  family_id: string
+  name: string
+  done: boolean
+  added_by: string | null
+  created_at: string
+}
+
+export interface Activity {
+  id: string
+  family_id: string
+  text: string
+  kind: 'info' | 'ask' | 'claim' | 'alert' | 'list'
+  created_at: string
+}
