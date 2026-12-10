@@ -47,7 +47,8 @@ button { cursor: pointer; }
 .top {
   position: sticky; top: 0; z-index: 5;
   background: var(--ink); color: #fff;
-  padding: 14px 18px 12px;
+  /* Opened from the home screen, the page runs under the phone's status bar. */
+  padding: calc(14px + env(safe-area-inset-top)) 18px 12px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .wordmark { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
@@ -469,3 +470,5 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .choice-card span { color: var(--ink-2); font-size: 14px; }
 .choice-card:hover { border-color: var(--ink); }
 .choice-card:focus-visible { outline: 3px solid var(--asking); outline-offset: 2px; }
+
+.welcome { padding-top: calc(48px + env(safe-area-inset-top)); }
