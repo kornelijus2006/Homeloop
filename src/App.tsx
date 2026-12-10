@@ -1,122 +1,194 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useRef, useState } from 'react'
+import { backend } from './lib/config'
+import { applyStep, nextStep, rankParents } from './lib/escalation'
+import { accusative, genitive, hhmm, km } from './lib/format'
+import { useFamily, useNow } from './lib/useFamily'
+import { Family } from './Family'
+import { AskSheet, Pickups } from './Pickups'
+import { Shopping } from './Shopping'
+import { Avatar, icons } from './ui'
+import { Welcome, WhoAmI } from './Welcome'
 
-function App() {
-  const [count, setCount] = useState(0)
+type Tab = 'pickups' | 'list' | 'family'
+const meKey = (fid: string) => 'pickupas-me-' + fid
+
+export default function App() {
+  const [familyId, setFamilyId] = useState<string | null | undefined>(undefined)
+  const [meId, setMeId] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('pickups')
+  const [toast, setToast] = useState<string | null>(null)
+  const { snap, error } = useFamily(familyId ?? null)
+  const now = useNow(snap?.family.clock_offset_min ?? 0)
+  const params = new URLSearchParams(location.search)
+
+  useEffect(() => {
+    backend
+      .currentFamilyId()
+      .then((fid) => setFamilyId(params.get('kodas') && !fid ? null : fid))
+      .catch(() => setFamilyId(null))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!familyId) return
+    // sessionStorage lets two tabs on one computer be two different people when testing.
+    setMeId(sessionStorage.getItem(meKey(familyId)) ?? localStorage.getItem(meKey(familyId)))
+  }, [familyId])
+
+  const me = snap?.members.find((m) => m.id === meId) ?? null
+
+  // ---- The engine: every open phone checks the pickups; the version check lets only one of them act. ----
+  const running = useRef(false)
+  useEffect(() => {
+    if (!snap || running.current) return
+    const work = snap.pickups
+      .map((p) => ({ p, step: nextStep(p, snap.members, now) }))
+      .filter((w) => w.step.type !== 'none')
+    if (!work.length) return
+    running.current = true
+    ;(async () => {
+      for (const { p, step } of work) {
+        const patch = applyStep(p, step, new Date(now).toISOString())
+        if (step.type === 'none' || !patch || !(await backend.updatePickup(p.id, p.version, patch))) continue
+        const child = snap.members.find((m) => m.id === p.child_id)?.name ?? 'vaiko'
+        const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? '?'
+        if (step.skipped) await backend.log(snap.family.id, 'ask', `${name(step.skipped)} neatsakė per 10 min.`)
+        if (step.type === 'ask') {
+          const r = rankParents(snap.members, p).find((x) => x.member.id === step.memberId)
+          const dist = r?.km != null ? ` (${km(r.km)})` : ''
+          await backend.log(
+            snap.family.id,
+            'ask',
+            `Niekas neprisiėmė ${genitive(child)} ${hhmm(p.pickup_at)}. Klausiame ${genitive(name(step.memberId))}${dist}.`,
+          )
+        } else {
+          await backend.log(snap.family.id, 'alert', `Niekas nepaims ${genitive(child)} ${hhmm(p.pickup_at)}!`)
+        }
+      }
+    })().finally(() => (running.current = false))
+  }, [snap, now])
+
+  // ---- Tell this person when something happens that someone else did ----
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!snap) return
+    if (!seen.current) {
+      seen.current = new Set(snap.activity.map((a) => a.id))
+      return
+    }
+    const fresh = snap.activity.filter((a) => !seen.current!.has(a.id))
+    fresh.forEach((a) => seen.current!.add(a.id))
+    const last = fresh.at(-1)
+    if (!last || !me) return
+    if (last.text.startsWith(me.name + ' ')) return // my own action
+    setToast(last.text)
+    window.setTimeout(() => setToast(null), 4500)
+  }, [snap, me])
+
+  // ---- System notification + vibration when PickUpas asks me ----
+  const askedFor = snap?.pickups.find((p) => p.status === 'asking' && p.asked_member === meId)
+  useEffect(() => {
+    if (!askedFor || !snap) return
+    const child = snap.members.find((m) => m.id === askedFor.child_id)?.name ?? ''
+    navigator.vibrate?.([200, 100, 200])
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+      new Notification('PickUpas', { body: `Ar gali paimti ${accusative(child)} ${hhmm(askedFor.pickup_at)}?` })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedFor?.id, askedFor?.asked_member])
+
+  if (familyId === undefined) return <div className="empty">Kraunama…</div>
+
+  if (!familyId) {
+    return (
+      <Welcome
+        initialCode={params.get('kodas') ?? ''}
+        onReady={(fid) => {
+          history.replaceState(null, '', location.pathname + (params.has('local') ? '?local' : ''))
+          setFamilyId(fid)
+        }}
+      />
+    )
+  }
+
+  if (error && !snap) return <div className="empty error">{error}</div>
+  if (!snap) return <div className="empty">Kraunama…</div>
+
+  if (!me) {
+    return (
+      <WhoAmI
+        members={snap.members}
+        onPick={(id) => {
+          sessionStorage.setItem(meKey(familyId), id)
+          localStorage.setItem(meKey(familyId), id)
+          setMeId(id)
+        }}
+      />
+    )
+  }
+
+  const alerts = snap.pickups.filter((p) => p.status === 'nobody' || (p.status === 'asking' && p.asked_member === me.id)).length
+  const listCount = snap.items.filter((i) => !i.done).length
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <div className="app">
+      <header className="top">
+        <h1 className="wordmark">
+          Pick<span>Up</span>as
+        </h1>
+        <button className="me" onClick={() => setTab('family')} aria-label={`Tu esi ${me.name}. Atidaryti šeimą`}>
+          <Avatar m={me} />
+          {me.name}
         </button>
-      </section>
+      </header>
+      {snap.family.clock_offset_min !== 0 && (
+        <div className="demo-clock">Demonstracinis laikas: {hhmm(now)}</div>
+      )}
 
-      <div className="ticks"></div>
+      <main>
+        {tab === 'pickups' && <Pickups snap={snap} me={me} now={now} />}
+        {tab === 'list' && <Shopping snap={snap} me={me} />}
+        {tab === 'family' && (
+          <Family
+            snap={snap}
+            me={me}
+            now={now}
+            onSwitchMe={() => {
+              sessionStorage.removeItem(meKey(familyId))
+              localStorage.removeItem(meKey(familyId))
+              setMeId(null)
+            }}
+            onLeave={async () => {
+              await backend.leaveFamily()
+              setFamilyId(null)
+            }}
+          />
+        )}
+      </main>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <nav className="tabs" aria-label="Skiltys">
+        <button aria-current={tab === 'pickups' ? 'page' : undefined} onClick={() => setTab('pickups')}>
+          {icons.pickup}
+          Paėmimai
+          {alerts > 0 && <span className="badge">{alerts}</span>}
+        </button>
+        <button aria-current={tab === 'list' ? 'page' : undefined} onClick={() => setTab('list')}>
+          {icons.list}
+          Pirkiniai
+          {listCount > 0 && <span className="badge" style={{ background: 'var(--ink)' }}>{listCount}</span>}
+        </button>
+        <button aria-current={tab === 'family' ? 'page' : undefined} onClick={() => setTab('family')}>
+          {icons.family}
+          Šeima
+        </button>
+      </nav>
+
+      <AskSheet snap={snap} me={me} now={now} />
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      )}
+    </div>
   )
 }
-
-export default App

@@ -21,9 +21,9 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     if (error) throw new Error('Nepavyko prisijungti: ' + error.message)
   }
 
-  function check<T>(res: { data: T; error: { message: string } | null }): T {
+  function check<T>(res: { data: T | null; error: { message: string } | null }): T {
     if (res.error) throw new Error(res.error.message)
-    return res.data
+    return res.data as T
   }
 
   return {
