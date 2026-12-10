@@ -1,4 +1,4 @@
--- PickUpas database. Run once in Supabase: SQL Editor -> New query -> paste -> Run.
+-- Homeloop database. Run once in Supabase: SQL Editor -> New query -> paste -> Run.
 -- Also turn on: Authentication -> Sign In / Providers -> "Allow anonymous sign-ins".
 
 create extension if not exists pgcrypto;
