@@ -8,6 +8,7 @@ import { Avatar, LangPick } from './ui'
 import { GoogleMark } from './Welcome'
 import { L } from './lib/i18n'
 import { EmailSignIn } from './EmailSignIn'
+import { PushPanel } from './PushPanel'
 
 const COLORS = ['#e4572e', '#2f5fd0', '#7a4fb8', '#d63c78', '#12907c', '#d98a00', '#3d7a2a', '#a1503a']
 
@@ -40,12 +41,6 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
     } catch {
       /* user closed the share sheet */
     }
-  }
-
-  async function notifications() {
-    if (!('Notification' in window)) return setMsg(L('Ši naršyklė pranešimų nepalaiko.', "This browser doesn't support notifications."))
-    const r = await Notification.requestPermission()
-    setMsg(r === 'granted' ? L('Pranešimai įjungti.', 'Notifications are on.') : L('Pranešimai neįjungti.', 'Notifications are off.'))
   }
 
   return (
@@ -128,11 +123,11 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
       <h3 className="group">{L('Paskyra', 'Account')}</h3>
       <Account />
 
+      <h3 className="group">{L('Pranešimai', 'Notifications')}</h3>
+      <PushPanel familyId={snap.family.id} memberId={me.id} />
+
       <h3 className="group">{L('Šis telefonas', 'This phone')}</h3>
       <div className="row" style={{ flexWrap: 'wrap' }}>
-        <button className="btn quiet" onClick={notifications}>
-          {L('Įjungti pranešimus', 'Turn on notifications')}
-        </button>
         <button className="btn quiet" onClick={onSwitchMe}>
           {L(`Aš ne ${me.name}`, `I'm not ${me.name}`)}
         </button>

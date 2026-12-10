@@ -15,13 +15,14 @@ import { Today, type Tab } from './Today'
 import { Calendar } from './Calendar'
 import { useLiveLocation } from './lib/useLiveLocation'
 import { both, L, shown, useLang } from './lib/i18n'
+import { refreshPush } from './lib/push'
 
 // The map library is large, so it loads only when someone opens the map.
 const MapView = lazy(() => import('./MapView'))
 const meKey = (fid: string) => 'homeloop-me-' + fid
 
 export default function App() {
-  useLang() // re-render everything when the language changes
+  const language = useLang() // re-render everything when the language changes
   const [familyId, setFamilyId] = useState<string | null | undefined>(undefined)
   // Everyone signs in first (Google or email); test mode has no accounts.
   const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined)
@@ -73,6 +74,11 @@ export default function App() {
 
   const me = snap?.members.find((m) => m.id === meId) ?? null
   const locState = useLiveLocation(me?.id ?? null)
+
+  // Keep the server's notification record for this phone current: who uses it and in which language.
+  useEffect(() => {
+    if (familyId && me?.id) refreshPush(familyId, me.id).catch(() => {})
+  }, [familyId, me?.id, language])
 
   // ---- The engine: every open phone checks the pickups; the version check lets only one of them act. ----
   const running = useRef(false)

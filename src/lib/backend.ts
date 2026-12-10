@@ -79,4 +79,8 @@ export interface Backend {
 
   log(familyId: string, kind: Activity['kind'], text: string): Promise<void>
   setClockOffset(familyId: string, minutes: number): Promise<void>
+  /** The server's public key that phones subscribe to notifications with (null until the server has made it). */
+  vapidPublicKey(): Promise<string | null>
+  /** Remembers this phone's notification subscription, for the member using it. */
+  savePush(sub: { endpoint: string; p256dh: string; auth: string; family_id: string; member_id: string; lang: string }): Promise<void>
 }

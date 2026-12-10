@@ -43,8 +43,10 @@ with sync_playwright() as p:
     mama.get_by_role("combobox", name=re.compile("Iš kur")).fill("močiutės namai")
     mama.get_by_role("listbox").get_by_role("button", name=re.compile("Naudoti taip, kaip parašyta")).click()
     expect(mama.get_by_text(re.compile("Vieta be adreso"))).to_be_visible()
-    in50 = (datetime.now(ZoneInfo("Europe/Vilnius")) + timedelta(minutes=50)).strftime("%H:%M")
-    mama.get_by_label("Laikas").fill(in50)
+    in50 = datetime.now(ZoneInfo("Europe/Vilnius")) + timedelta(minutes=50)
+    # Set the day too: late in the evening the form's default day is already tomorrow.
+    mama.get_by_label("Diena").fill(in50.strftime("%Y-%m-%d"))
+    mama.get_by_label("Laikas").fill(in50.strftime("%H:%M"))
     mama.get_by_role("button", name="Pridėti", exact=True).click()
 
     # Less than an hour left and no address: both adults with phones are asked at once

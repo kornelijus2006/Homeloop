@@ -249,3 +249,67 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ---------- Notifications (server clock + web push) ----------
+-- The server function supabase/functions/tick runs every minute: it asks, reminds and raises alarms
+-- even when every phone is closed, and sends push notifications to the phones that turned them on.
+
+alter table pickups add column if not exists reminded_at timestamptz;
+
+-- One row per phone that turned notifications on. Only the server reads it.
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  family_id uuid not null references families on delete cascade,
+  member_id uuid references members on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  lang text not null default 'lt',
+  updated_at timestamptz not null default now()
+);
+alter table push_subscriptions enable row level security;
+revoke all on push_subscriptions from anon, authenticated;
+
+-- The server's own key pair for signing pushes. The server makes it on its first run; nobody types it anywhere.
+create table if not exists push_keys (
+  id text primary key,
+  public_key text not null,
+  private_jwk jsonb not null
+);
+alter table push_keys enable row level security;
+revoke all on push_keys from anon, authenticated;
+
+-- Phones need only the public half, to subscribe.
+create or replace function vapid_public_key() returns text
+language sql stable security definer set search_path = public as $$
+  select public_key from push_keys where id = 'vapid'
+$$;
+
+-- A phone saves (or updates) its subscription for the member using it, in its language.
+create or replace function save_push(p_endpoint text, p_p256dh text, p_auth text, p_family uuid, p_member uuid, p_lang text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or not is_member(p_family) then raise exception 'not allowed'; end if;
+  if not exists (select 1 from members where id = p_member and family_id = p_family) then raise exception 'no such member'; end if;
+  insert into push_subscriptions (endpoint, user_id, family_id, member_id, p256dh, auth, lang, updated_at)
+  values (p_endpoint, auth.uid(), p_family, p_member, p_p256dh, p_auth, case when p_lang = 'en' then 'en' else 'lt' end, now())
+  on conflict (endpoint) do update set
+    user_id = excluded.user_id, family_id = excluded.family_id, member_id = excluded.member_id,
+    p256dh = excluded.p256dh, auth = excluded.auth, lang = excluded.lang, updated_at = now();
+end $$;
+
+grant execute on function vapid_public_key(), save_push(text, text, text, uuid, uuid, text) to authenticated;
+
+-- Every minute, call the server function (deployed as "tick", without JWT verification: it only does work that is due).
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+select cron.unschedule('homeloop-tick') where exists (select 1 from cron.job where jobname = 'homeloop-tick');
+select cron.schedule(
+  'homeloop-tick',
+  '* * * * *',
+  $$ select net.http_post(
+       url := 'https://ikakyintgdiunurroanl.supabase.co/functions/v1/tick',
+       headers := '{"Content-Type": "application/json"}'::jsonb,
+       body := '{}'::jsonb
+     ) $$
+);

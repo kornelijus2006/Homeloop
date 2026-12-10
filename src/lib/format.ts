@@ -1,36 +1,6 @@
 import { L, locale } from './i18n'
 
-/** Lithuanian accusative for first names: "paimti Gabiją", "paklausti Tėtį". Good enough for common endings. */
-export function accusative(name: string): string {
-  const rules: [RegExp, string][] = [
-    [/ias$/, 'ią'],
-    [/as$/, 'ą'],
-    [/is$/, 'į'],
-    [/ys$/, 'į'],
-    [/us$/, 'ų'],
-    [/ė$/, 'ę'],
-    [/a$/, 'ą'],
-  ]
-  for (const [re, end] of rules) if (re.test(name)) return name.replace(re, end)
-  return name
-}
-
-/** Lithuanian genitive: "klausiame Tėčio", "niekas nepaims Gabijos". */
-export function genitive(name: string): string {
-  const rules: [RegExp, string][] = [
-    [/tis$/, 'čio'],
-    [/dis$/, 'džio'],
-    [/ias$/, 'io'],
-    [/as$/, 'o'],
-    [/is$/, 'io'],
-    [/ys$/, 'io'],
-    [/us$/, 'aus'],
-    [/ė$/, 'ės'],
-    [/a$/, 'os'],
-  ]
-  for (const [re, end] of rules) if (re.test(name)) return name.replace(re, end)
-  return name
-}
+export { accusative, genitive } from './names'
 
 export function hhmm(iso: string | number): string {
   return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })

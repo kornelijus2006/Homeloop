@@ -227,6 +227,22 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     async log(fid, kind, text) {
       check(await sb.from('activity').insert({ family_id: fid, kind, text }))
     },
+    async vapidPublicKey() {
+      const res = await sb.rpc('vapid_public_key')
+      return (res.data as string | null) ?? null
+    },
+    async savePush(s) {
+      check(
+        await sb.rpc('save_push', {
+          p_endpoint: s.endpoint,
+          p_p256dh: s.p256dh,
+          p_auth: s.auth,
+          p_family: s.family_id,
+          p_member: s.member_id,
+          p_lang: s.lang,
+        }),
+      )
+    },
     async setClockOffset(fid, minutes) {
       check(await sb.from('families').update({ clock_offset_min: minutes }).eq('id', fid))
     },

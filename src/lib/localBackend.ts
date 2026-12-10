@@ -239,6 +239,10 @@ export const localBackend: Backend = {
   async log(fid, kind, text) {
     await write((db) => db.activity.push({ id: id(), family_id: fid, kind, text, created_at: nowIso() }))
   },
+  async vapidPublicKey() {
+    return null
+  },
+  async savePush() {},
   async setClockOffset(fid, minutes) {
     await write((db) => {
       const f = db.families.find((x) => x.id === fid)

@@ -472,3 +472,8 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .choice-card:focus-visible { outline: 3px solid var(--asking); outline-offset: 2px; }
 
 .welcome { padding-top: calc(48px + env(safe-area-inset-top)); }
+
+/* Notifications panel */
+.panel.push b { display: block; }
+.panel.push .muted { margin: 6px 0 0; }
+.panel.push.on { border: 2px solid #b8ecd7; background: #eef8f3; }
