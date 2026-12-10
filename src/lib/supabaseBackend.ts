@@ -1,0 +1,117 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Backend, Snapshot } from './backend'
+import type { Family, Member } from './types'
+
+const FAMILY_KEY = 'pickupas-family'
+const TABLES = ['families', 'members', 'pickups', 'items', 'activity'] as const
+
+/**
+ * Real sync between phones. Each phone signs in anonymously; row-level security
+ * only lets it read and write the families it joined with a family code.
+ */
+export function supabaseBackend(url: string, anonKey: string): Backend {
+  const sb: SupabaseClient = createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true },
+  })
+
+  async function ensureSession() {
+    const { data } = await sb.auth.getSession()
+    if (data.session) return
+    const { error } = await sb.auth.signInAnonymously()
+    if (error) throw new Error('Nepavyko prisijungti: ' + error.message)
+  }
+
+  function check<T>(res: { data: T; error: { message: string } | null }): T {
+    if (res.error) throw new Error(res.error.message)
+    return res.data
+  }
+
+  return {
+    kind: 'supabase',
+    async currentFamilyId() {
+      await ensureSession()
+      const fid = localStorage.getItem(FAMILY_KEY)
+      if (!fid) return null
+      const { data } = await sb.from('families').select('id').eq('id', fid).maybeSingle()
+      return data ? fid : null
+    },
+    async createFamily(name) {
+      await ensureSession()
+      const family = check(await sb.rpc('create_family', { p_name: name })) as Family
+      localStorage.setItem(FAMILY_KEY, family.id)
+      return family
+    },
+    async joinFamily(code) {
+      await ensureSession()
+      const res = await sb.rpc('join_family', { p_code: code.trim().toUpperCase() })
+      if (res.error) throw new Error('Tokio šeimos kodo nėra.')
+      const family = res.data as Family
+      localStorage.setItem(FAMILY_KEY, family.id)
+      return family
+    },
+    async leaveFamily() {
+      localStorage.removeItem(FAMILY_KEY)
+    },
+    async load(fid): Promise<Snapshot> {
+      const [family, members, pickups, items, activity] = await Promise.all([
+        sb.from('families').select('*').eq('id', fid).single(),
+        sb.from('members').select('*').eq('family_id', fid),
+        sb.from('pickups').select('*').eq('family_id', fid),
+        sb.from('items').select('*').eq('family_id', fid),
+        sb.from('activity').select('*').eq('family_id', fid).order('created_at', { ascending: false }).limit(50),
+      ])
+      return {
+        family: check(family),
+        members: check(members),
+        pickups: check(pickups),
+        items: check(items),
+        activity: check(activity).reverse(),
+      }
+    },
+    subscribe(fid, onChange) {
+      const ch = sb.channel('family-' + fid)
+      for (const table of TABLES) {
+        ch.on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table, filter: table === 'families' ? `id=eq.${fid}` : `family_id=eq.${fid}` },
+          () => onChange(),
+        )
+      }
+      ch.subscribe()
+      return () => void sb.removeChannel(ch)
+    },
+    async addMembers(fid, members) {
+      return check(await sb.from('members').insert(members.map((m) => ({ ...m, family_id: fid }))).select()) as Member[]
+    },
+    async updateMember(id, patch) {
+      check(await sb.from('members').update(patch).eq('id', id))
+    },
+    async addPickup(fid, p) {
+      check(await sb.from('pickups').insert({ ...p, family_id: fid }))
+    },
+    async updatePickup(id, version, patch) {
+      const rows = check(
+        await sb.from('pickups').update({ ...patch, version: version + 1 }).eq('id', id).eq('version', version).select('id'),
+      )
+      return rows.length === 1
+    },
+    async deletePickup(id) {
+      check(await sb.from('pickups').delete().eq('id', id))
+    },
+    async addItem(fid, name, addedBy) {
+      check(await sb.from('items').insert({ family_id: fid, name, added_by: addedBy }))
+    },
+    async updateItem(id, patch) {
+      check(await sb.from('items').update(patch).eq('id', id))
+    },
+    async deleteItems(ids) {
+      if (ids.length) check(await sb.from('items').delete().in('id', ids))
+    },
+    async log(fid, kind, text) {
+      check(await sb.from('activity').insert({ family_id: fid, kind, text }))
+    },
+    async setClockOffset(fid, minutes) {
+      check(await sb.from('families').update({ clock_offset_min: minutes }).eq('id', fid))
+    },
+  }
+}

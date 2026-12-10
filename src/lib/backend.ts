@@ -1,0 +1,42 @@
+import type { Activity, Family, Item, Member, Pickup } from './types'
+
+export interface Snapshot {
+  family: Family
+  members: Member[]
+  pickups: Pickup[]
+  items: Item[]
+  activity: Activity[]
+}
+
+export type NewMember = Pick<Member, 'name' | 'role' | 'color'> &
+  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at'>>
+export type NewPickup = Pick<Pickup, 'child_id' | 'place_name' | 'place_lat' | 'place_lng' | 'pickup_at'> &
+  Partial<Pick<Pickup, 'status' | 'claimed_by'>>
+
+/** Everything the app needs from storage. Two implementations: Supabase (real sync) and local (one browser). */
+export interface Backend {
+  kind: 'supabase' | 'local'
+  /** Family this device belongs to, if any. */
+  currentFamilyId(): Promise<string | null>
+  createFamily(name: string): Promise<Family>
+  joinFamily(code: string): Promise<Family>
+  leaveFamily(): Promise<void>
+  load(familyId: string): Promise<Snapshot>
+  /** Calls back whenever anything in the family changes, on this phone or another. */
+  subscribe(familyId: string, onChange: () => void): () => void
+
+  addMembers(familyId: string, members: NewMember[]): Promise<Member[]>
+  updateMember(id: string, patch: Partial<Member>): Promise<void>
+
+  addPickup(familyId: string, p: NewPickup): Promise<void>
+  /** Writes only if nobody changed the pickup since `version`; returns false if someone else won. */
+  updatePickup(id: string, version: number, patch: Partial<Pickup>): Promise<boolean>
+  deletePickup(id: string): Promise<void>
+
+  addItem(familyId: string, name: string, addedBy: string | null): Promise<void>
+  updateItem(id: string, patch: Partial<Item>): Promise<void>
+  deleteItems(ids: string[]): Promise<void>
+
+  log(familyId: string, kind: Activity['kind'], text: string): Promise<void>
+  setClockOffset(familyId: string, minutes: number): Promise<void>
+}

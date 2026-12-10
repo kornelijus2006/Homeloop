@@ -1,0 +1,145 @@
+-- PickUpas database. Run once in Supabase: SQL Editor -> New query -> paste -> Run.
+-- Also turn on: Authentication -> Sign In / Providers -> "Allow anonymous sign-ins".
+
+create extension if not exists pgcrypto;
+
+create table if not exists families (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  code text not null unique,
+  clock_offset_min integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- Which signed-in device belongs to which family. Filled only by the two functions below.
+create table if not exists memberships (
+  user_id uuid not null references auth.users on delete cascade,
+  family_id uuid not null references families on delete cascade,
+  primary key (user_id, family_id)
+);
+
+create table if not exists members (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  name text not null,
+  role text not null check (role in ('parent', 'child')),
+  color text not null,
+  -- Only adults share a location, only to rank who is nearest to a pickup. Children are never located.
+  lat double precision,
+  lng double precision,
+  loc_label text,
+  loc_at timestamptz
+);
+
+create table if not exists pickups (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  child_id uuid not null references members on delete cascade,
+  place_name text not null,
+  place_lat double precision not null,
+  place_lng double precision not null,
+  pickup_at timestamptz not null,
+  status text not null default 'open' check (status in ('open', 'asking', 'claimed', 'done', 'nobody')),
+  claimed_by uuid references members on delete set null,
+  asked_member uuid references members on delete set null,
+  asked_at timestamptz,
+  declined uuid[] not null default '{}',
+  version integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists items (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  name text not null,
+  done boolean not null default false,
+  added_by uuid references members on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists activity (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  kind text not null,
+  text text not null,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Access rules: a device sees only the families it joined ----------
+
+create or replace function is_member(fid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from memberships where family_id = fid and user_id = auth.uid())
+$$;
+
+alter table families enable row level security;
+alter table memberships enable row level security;
+alter table members enable row level security;
+alter table pickups enable row level security;
+alter table items enable row level security;
+alter table activity enable row level security;
+
+drop policy if exists fam_read on families;
+create policy fam_read on families for select using (is_member(id));
+drop policy if exists fam_update on families;
+create policy fam_update on families for update using (is_member(id));
+
+drop policy if exists own_memberships on memberships;
+create policy own_memberships on memberships for select using (user_id = auth.uid());
+
+do $$
+declare t text;
+begin
+  foreach t in array array['members', 'pickups', 'items', 'activity'] loop
+    execute format('drop policy if exists family_rows on %I', t);
+    execute format(
+      'create policy family_rows on %I for all using (is_member(family_id)) with check (is_member(family_id))', t);
+  end loop;
+end $$;
+
+-- ---------- Creating and joining a family ----------
+
+create or replace function create_family(p_name text) returns families
+language plpgsql security definer set search_path = public as $$
+declare f families;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  insert into families (name, code)
+  values (p_name, upper(substr(md5(gen_random_uuid()::text), 1, 6)))
+  returning * into f;
+  insert into memberships (user_id, family_id) values (auth.uid(), f.id);
+  return f;
+end $$;
+
+create or replace function join_family(p_code text) returns families
+language plpgsql security definer set search_path = public as $$
+declare f families;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  select * into f from families where code = upper(trim(p_code));
+  if f.id is null then raise exception 'no such family'; end if;
+  insert into memberships (user_id, family_id) values (auth.uid(), f.id) on conflict do nothing;
+  return f;
+end $$;
+
+grant execute on function create_family(text), join_family(text) to authenticated;
+
+-- ---------- Live updates to every phone ----------
+
+alter table families replica identity full;
+alter table members replica identity full;
+alter table pickups replica identity full;
+alter table items replica identity full;
+alter table activity replica identity full;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['families', 'members', 'pickups', 'items', 'activity'] loop
+    if not exists (
+      select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table %I', t);
+    end if;
+  end loop;
+end $$;
