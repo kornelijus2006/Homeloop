@@ -124,7 +124,7 @@ with sync_playwright() as p:
 
     # Live location: Tėtis's phone reports GPS, then moves; Mama's map follows
     tab(tetis, "Kur visi")
-    expect(tetis.get_by_text("Tavo vieta gyvai rodoma šeimai.")).to_be_visible(timeout=15_000)
+    expect(tetis.get_by_text("Tavo vieta gyvai rodoma šeimai")).to_be_visible(timeout=15_000)
     tab(mama, "Kur visi")
     expect(mama.locator(".leaflet-marker-icon").first).to_be_visible(timeout=10_000)
     def tetis_pos():

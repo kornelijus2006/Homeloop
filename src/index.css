@@ -319,23 +319,65 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .tile .t { font-size: 15px; font-variant-numeric: tabular-nums; }
 
 /* ---------- Map ---------- */
-.map { height: 52dvh; min-height: 300px; border-radius: var(--r-lg); overflow: hidden; background: #dfe5ee; z-index: 0; }
-.loc-status { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin: -6px 2px 10px; }
-.loc-status.on .dot { background: var(--going); }
-.loc-status.denied .dot { background: var(--nobody); }
-.pin {
-  --c: var(--ink);
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% 50% 50% 6px;
-  transform: rotate(-45deg); background: var(--c); border: 3px solid #fff; box-shadow: 0 6px 14px rgba(20,33,61,.35);
+.map-card {
+  position: relative; border-radius: 24px; overflow: hidden;
+  box-shadow: 0 1px 0 var(--line), 0 14px 30px -18px rgba(20,33,61,.45);
 }
-.pin b { transform: rotate(45deg); color: #fff; font: 800 17px Onest, system-ui, sans-serif; }
-.pin.me { border-color: var(--asking); }
-.who-where { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.map { height: 58dvh; min-height: 320px; background: #eef1ec; z-index: 0; }
+.map-card .leaflet-control-attribution {
+  background: rgba(255,255,255,.75); border-radius: 8px 0 0 0; font: 500 10px Onest, system-ui, sans-serif; color: var(--ink-2);
+}
+.map-card .leaflet-control-attribution a { color: var(--ink-2); }
+.loc-status {
+  position: absolute; top: 12px; left: 12px; right: 64px; z-index: 500; margin: 0;
+  display: flex; align-items: center; gap: 8px; width: fit-content; max-width: calc(100% - 76px);
+  background: rgba(255,255,255,.94); backdrop-filter: blur(6px);
+  border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 700;
+  box-shadow: 0 4px 14px rgba(20,33,61,.15);
+}
+.loc-status.denied { border-radius: 14px; }
+.loc-status .dot { background: var(--asking); }
+.loc-status.on .dot { background: var(--going); box-shadow: 0 0 0 0 rgba(19,138,126,.5); animation: live 2s infinite; }
+.loc-status.denied .dot { background: var(--nobody); }
+@keyframes live { 70% { box-shadow: 0 0 0 8px rgba(19,138,126,0); } 100% { box-shadow: 0 0 0 0 rgba(19,138,126,0); } }
+.map-buttons { position: absolute; top: 12px; right: 12px; z-index: 500; display: flex; flex-direction: column; gap: 8px; }
+.map-buttons button {
+  width: 44px; height: 44px; border-radius: 14px; border: 0; display: grid; place-items: center;
+  background: rgba(255,255,255,.94); box-shadow: 0 4px 14px rgba(20,33,61,.18); color: var(--ink);
+}
+.map-buttons svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.map-buttons button:disabled { opacity: .5; }
+
+.pin-wrap { background: none; border: 0; }
+.pin { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 56px; transition: opacity .3s; }
+.pin-face {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--c); color: #fff; font: 800 17px Onest, system-ui, sans-serif;
+  border: 3px solid #fff; box-shadow: 0 6px 14px -4px rgba(20,33,61,.55);
+}
+.pin-name {
+  background: #fff; color: var(--ink); font: 700 11px Onest, system-ui, sans-serif; white-space: nowrap;
+  padding: 1px 7px; border-radius: 999px; box-shadow: 0 2px 6px rgba(20,33,61,.2);
+}
+.pin.me .pin-face { box-shadow: 0 0 0 4px rgba(255,176,32,.55), 0 6px 14px -4px rgba(20,33,61,.55); }
+.pin.me .pin-face::after {
+  content: ''; position: absolute; top: 0; left: 8px; width: 40px; height: 40px; border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(255,176,32,.6); animation: live-me 2.2s infinite;
+}
+@keyframes live-me { 70% { box-shadow: 0 0 0 16px rgba(255,176,32,0); } 100% { box-shadow: 0 0 0 0 rgba(255,176,32,0); } }
+.pin.stale { opacity: .55; }
+.pin.stale .pin-face { filter: grayscale(.6); }
+@media (prefers-reduced-motion: reduce) { .loc-status.on .dot, .pin.me .pin-face::after { animation: none; } }
+
+.who-where { list-style: none; padding: 0; margin: 14px 0 12px; display: grid; gap: 6px; }
 .who-where button {
   width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
-  border: 0; background: var(--card); border-radius: var(--r-md); padding: 10px 12px;
+  border: 0; background: var(--card); border-radius: var(--r-md); padding: 10px 14px 10px 10px;
 }
+.who-where .name { flex: 1; }
 .who-where small { display: block; color: var(--ink-2); font-size: 12px; }
+.who-where .dist { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 15px; }
+.who-where button.stale .av { filter: grayscale(.6); opacity: .7; }
 .who-where button:disabled { opacity: .6; cursor: default; }
 .tabs button { font-size: 10.5px; }
 
