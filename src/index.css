@@ -221,11 +221,11 @@ h3.group { font-size: 15px; font-weight: 700; color: var(--ink-2); margin: 22px 
 }
 
 /* ---------- Welcome ---------- */
-.welcome { padding: 48px 24px 32px; display: flex; flex-direction: column; gap: 14px; min-height: 100dvh; }
+.welcome { max-width: 480px; margin: 0 auto; padding: 48px 24px 32px; display: flex; flex-direction: column; gap: 14px; min-height: 100dvh; }
 .welcome h1 { font-size: 52px; font-weight: 800; letter-spacing: -0.04em; margin: 0; line-height: 1; }
 .welcome h1 span { color: var(--asking); }
 .welcome .lead { font-size: 20px; font-weight: 600; margin: 0 0 8px; max-width: 22ch; }
-.welcome-art { margin: 8px 0 16px; }
+.welcome-art { margin: 8px 0 16px; width: 100%; max-width: 320px; }
 .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pick-grid button {
   border: 2px solid var(--line); background: var(--card); border-radius: var(--r-lg);
