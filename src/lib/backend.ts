@@ -15,7 +15,7 @@ export interface Snapshot {
 export type NewMember = Pick<Member, 'name' | 'role' | 'color'> &
   Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at' | 'accuracy' | 'user_id' | 'points'>>
 export type NewPickup = Pick<Pickup, 'child_id' | 'place_name' | 'place_lat' | 'place_lng' | 'pickup_at'> &
-  Partial<Pick<Pickup, 'status' | 'claimed_by'>>
+  Partial<Pick<Pickup, 'status' | 'claimed_by' | 'claimed_at'>>
 
 export type NewChore = Pick<Chore, 'title' | 'points' | 'repeat'> & Partial<Pick<Chore, 'assignee'>>
 

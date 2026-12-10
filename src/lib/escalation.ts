@@ -29,10 +29,16 @@ export interface RankedParent {
   km: number | null
 }
 
-/** Parents ordered nearest-first to the pickup place; parents without a location go last. */
-export function rankParents(parents: Member[], pickup: Pick<Pickup, 'place_lat' | 'place_lng'>): RankedParent[] {
+/**
+ * Adults ordered nearest-first to the pickup place; adults without a location go last.
+ * The person being picked up (it can be an adult too) is never asked to pick up themselves.
+ */
+export function rankParents(
+  parents: Member[],
+  pickup: Pick<Pickup, 'place_lat' | 'place_lng'> & Partial<Pick<Pickup, 'child_id'>>,
+): RankedParent[] {
   return parents
-    .filter((m) => m.role === 'parent')
+    .filter((m) => m.role === 'parent' && m.id !== pickup.child_id)
     .map((member) => ({
       member,
       km:
@@ -106,6 +112,18 @@ export function decline(pickup: Pickup, memberId: string, members: Member[], now
   return { status: 'asking', asked_member: next.member.id, asked_at: new Date(now).toISOString(), declined }
 }
 
-export function claim(memberId: string): Partial<Pickup> {
-  return { status: 'claimed', claimed_by: memberId, asked_member: null, asked_at: null }
+export function claim(memberId: string, now: number = Date.now()): Partial<Pickup> {
+  return { status: 'claimed', claimed_by: memberId, claimed_at: new Date(now).toISOString(), asked_member: null, asked_at: null }
+}
+
+/**
+ * The person who agreed to pick up gets a reminder an hour before,
+ * unless they agreed within that last hour anyway.
+ */
+export function needsReminder(p: Pickup, memberId: string, now: number): boolean {
+  if (p.status !== 'claimed' || p.claimed_by !== memberId) return false
+  const due = Date.parse(p.pickup_at)
+  const window = due - ASK_BEFORE_MIN * MIN
+  if (now < window || now >= due) return false
+  return !p.claimed_at || Date.parse(p.claimed_at) < window
 }

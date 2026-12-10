@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyStep, claim, decline, distanceKm, nextStep, rankParents } from './escalation'
+import { applyStep, claim, decline, distanceKm, needsReminder, nextStep, rankParents } from './escalation'
 import type { Member, Pickup } from './types'
 
 const school = { place_lat: 54.6872, place_lng: 25.2797 } // Vilnius old town
@@ -20,7 +20,7 @@ const MIN = 60_000
 function pickup(p: Partial<Pickup> = {}): Pickup {
   return {
     id: 'p', family_id: 'f', child_id: 'kid', place_name: 'Mokykla', ...school,
-    pickup_at: new Date(DUE).toISOString(), status: 'open', claimed_by: null,
+    pickup_at: new Date(DUE).toISOString(), status: 'open', claimed_by: null, claimed_at: null,
     asked_member: null, asked_at: null, declined: [], version: 0, created_at: '', ...p,
   }
 }
@@ -35,6 +35,13 @@ describe('distance', () => {
 describe('rankParents', () => {
   it('orders nearest first, children excluded, unknown location last', () => {
     expect(rankParents(family, school).map((r) => r.member.id)).toEqual(['near', 'far', 'unknown'])
+  })
+})
+
+describe('picking up an adult', () => {
+  it('never asks the person who is being picked up', () => {
+    expect(rankParents(family, { ...school, child_id: 'near' }).map((r) => r.member.id)).toEqual(['far', 'unknown'])
+    expect(nextStep(pickup({ child_id: 'near' }), family, DUE - 60 * MIN)).toEqual({ type: 'ask', memberId: 'far', skipped: null })
   })
 })
 
@@ -81,7 +88,25 @@ describe('applyStep / decline / claim', () => {
     const p = pickup({ status: 'asking', asked_member: 'unknown', declined: ['near', 'far'] })
     expect(decline(p, 'unknown', family, DUE - 40 * MIN).status).toBe('nobody')
   })
-  it('claim clears the question', () => {
-    expect(claim('far')).toEqual({ status: 'claimed', claimed_by: 'far', asked_member: null, asked_at: null })
+  it('claim clears the question and records when', () => {
+    expect(claim('far', DUE - 120 * MIN)).toEqual({
+      status: 'claimed', claimed_by: 'far', claimed_at: new Date(DUE - 120 * MIN).toISOString(), asked_member: null, asked_at: null,
+    })
+  })
+})
+
+describe('needsReminder', () => {
+  const claimedEarly = () => pickup({ status: 'claimed', claimed_by: 'far', claimed_at: new Date(DUE - 3 * 60 * MIN).toISOString() })
+  it('reminds the one who agreed, an hour before', () => {
+    expect(needsReminder(claimedEarly(), 'far', DUE - 61 * MIN)).toBe(false)
+    expect(needsReminder(claimedEarly(), 'far', DUE - 60 * MIN)).toBe(true)
+    expect(needsReminder(claimedEarly(), 'near', DUE - 60 * MIN)).toBe(false)
+  })
+  it('no reminder if they agreed within the last hour', () => {
+    const p = pickup({ status: 'claimed', claimed_by: 'far', claimed_at: new Date(DUE - 30 * MIN).toISOString() })
+    expect(needsReminder(p, 'far', DUE - 20 * MIN)).toBe(false)
+  })
+  it('no reminder after the time has passed', () => {
+    expect(needsReminder(claimedEarly(), 'far', DUE)).toBe(false)
   })
 })

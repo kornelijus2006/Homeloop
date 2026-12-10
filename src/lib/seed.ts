@@ -42,6 +42,7 @@ export async function seedSampleFamily(backend: Backend, familyId: string, now: 
     pickup_at: new Date(roundTo5(now + 4 * 60 * 60_000)).toISOString(),
     status: 'claimed',
     claimed_by: by('Senelė').id,
+    claimed_at: new Date(now - 60 * 60_000).toISOString(),
   })
   await backend.addChore(familyId, { title: 'Išnešti šiukšles', points: 5, repeat: 'daily', assignee: by('Lukas').id })
   await backend.addChore(familyId, { title: 'Susitvarkyti kambarį', points: 10, repeat: 'weekly', assignee: by('Gabija').id })

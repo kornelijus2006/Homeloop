@@ -438,3 +438,6 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .to-check .check-row .name { grid-column: 1 / -1; }
 .to-check .check-row .btn:first-of-type { grid-column: 2; }
 .check:disabled { cursor: default; }
+.sheet.remind { background: var(--going); color: #fff; }
+.sheet.remind .why { background: rgba(255,255,255,.16); }
+.sheet.remind .btn.quiet { background: rgba(255,255,255,.85); color: var(--ink); }

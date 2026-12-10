@@ -43,6 +43,8 @@ export interface Pickup {
   pickup_at: string
   status: PickupStatus
   claimed_by: string | null
+  /** When someone said "I'll pick up"; a reminder comes an hour before unless they agreed within that hour. */
+  claimed_at: string | null
   asked_member: string | null
   asked_at: string | null
   declined: string[]

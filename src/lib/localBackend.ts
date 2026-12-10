@@ -113,7 +113,7 @@ export const localBackend: Backend = {
   },
   async addPickup(fid, p: NewPickup) {
     const row: Pickup = {
-      status: 'open', claimed_by: null, asked_member: null, asked_at: null, declined: [],
+      status: 'open', claimed_by: null, claimed_at: null, asked_member: null, asked_at: null, declined: [],
       version: 0, created_at: nowIso(), ...p, id: id(), family_id: fid,
     }
     await write((db) => db.pickups.push(row))

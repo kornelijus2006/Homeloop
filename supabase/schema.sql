@@ -36,6 +36,7 @@ alter table members add column if not exists points integer not null default 0;
 alter table families add column if not exists payout_points integer not null default 100;
 alter table families add column if not exists payout_eur numeric(8,2) not null default 10;
 alter table members add column if not exists accuracy double precision;
+alter table pickups add column if not exists claimed_at timestamptz;
 alter table members add column if not exists user_id uuid references auth.users on delete set null;
 
 create table if not exists pickups (
@@ -48,6 +49,7 @@ create table if not exists pickups (
   pickup_at timestamptz not null,
   status text not null default 'open' check (status in ('open', 'asking', 'claimed', 'done', 'nobody')),
   claimed_by uuid references members on delete set null,
+  claimed_at timestamptz,
   asked_member uuid references members on delete set null,
   asked_at timestamptz,
   declined uuid[] not null default '{}',

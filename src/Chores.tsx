@@ -56,7 +56,7 @@ export function Chores({ snap, me, now }: Props) {
 
       <Pocket snap={snap} me={me} />
 
-      {nobody.length > 0 && (
+      {isParent && nobody.length > 0 && (
         <div className="panel fair">
           <p style={{ margin: 0 }}>
             <b>{nobody.length} {nobody.length === 1 ? 'darbas' : 'darbai'} be atsakingo.</b> Homeloop paskirstys juos tam, kas
@@ -88,13 +88,14 @@ export function Chores({ snap, me, now }: Props) {
       ))}
       {open.length === 0 && <div className="empty">Visi darbai atlikti.</div>}
 
-      {adding ? (
-        <AddChore snap={snap} me={me} onDone={() => setAdding(false)} />
-      ) : (
-        <button className="btn wide" style={{ marginTop: 12 }} onClick={() => setAdding(true)}>
-          Pridėti darbą
-        </button>
-      )}
+      {isParent &&
+        (adding ? (
+          <AddChore snap={snap} me={me} onDone={() => setAdding(false)} />
+        ) : (
+          <button className="btn wide" style={{ marginTop: 12 }} onClick={() => setAdding(true)}>
+            Pridėti darbą
+          </button>
+        ))}
 
       {done.length > 0 && <h3 className="group">Atlikta</h3>}
       {done.map((c) => (
@@ -164,7 +165,7 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
           )}
         </small>
       </span>
-      {!done && !pending && (
+      {!done && !pending && !isChild && (
         <select
           className="assignee"
           aria-label={`Kas atsakingas: ${c.title}`}

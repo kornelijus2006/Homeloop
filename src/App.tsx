@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { backend } from './lib/config'
-import { applyStep, nextStep, rankParents } from './lib/escalation'
+import { applyStep, needsReminder, nextStep, rankParents } from './lib/escalation'
 import { isDone, isPending } from './lib/chores'
 import { accusative, genitive, hhmm, km } from './lib/format'
 import { useFamily, useNow } from './lib/useFamily'
@@ -91,6 +91,18 @@ export default function App() {
     setToast(last.text)
     window.setTimeout(() => setToast(null), 4500)
   }, [snap, me])
+
+  // ---- System notification an hour before a pickup I agreed to ----
+  const reminderFor = snap?.pickups.find((p) => meId && needsReminder(p, meId, now))
+  useEffect(() => {
+    if (!reminderFor || !snap) return
+    const who = snap.members.find((m) => m.id === reminderFor.child_id)?.name ?? ''
+    navigator.vibrate?.([200, 100, 200])
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+      new Notification('Homeloop', { body: `Po valandos paimti ${accusative(who)}: ${reminderFor.place_name}, ${hhmm(reminderFor.pickup_at)}.` })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminderFor?.id])
 
   // ---- System notification + vibration when Homeloop asks me ----
   const askedFor = snap?.pickups.find((p) => p.status === 'asking' && p.asked_member === meId)
