@@ -44,7 +44,7 @@ export function rankParents(parents: Member[], pickup: Pick<Pickup, 'place_lat' 
       if (a.km == null && b.km == null) return a.member.name.localeCompare(b.member.name)
       if (a.km == null) return 1
       if (b.km == null) return -1
-      return a.km - b.km
+      return a.km - b.km || a.member.name.localeCompare(b.member.name)
     })
 }
 

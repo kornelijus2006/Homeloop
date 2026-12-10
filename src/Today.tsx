@@ -2,8 +2,9 @@ import type { Snapshot } from './lib/backend'
 import { isDone } from './lib/chores'
 import { hhmm, relative } from './lib/format'
 import type { Member } from './lib/types'
+import { Notes } from './Notes'
 
-export type Tab = 'today' | 'list' | 'chores' | 'pickups' | 'family'
+export type Tab = 'today' | 'calendar' | 'list' | 'chores' | 'map' | 'pickups' | 'family'
 
 interface Props {
   snap: Snapshot
@@ -21,6 +22,10 @@ export function Today({ snap, me, now, go }: Props) {
   const next = upcoming.find((p) => p.status === 'nobody' || p.status === 'asking' || p.status === 'open') ?? upcoming[0]
   const myChores = snap.chores.filter((c) => c.assignee === me.id && !isDone(c, now))
   const list = snap.items.filter((i) => !i.done)
+  const startToday = new Date(now).setHours(0, 0, 0, 0)
+  const todayEvents = snap.events
+    .filter((e) => Date.parse(e.starts_at) >= startToday && Date.parse(e.starts_at) < startToday + 86_400_000)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const date = new Date(now).toLocaleDateString('lt-LT', { weekday: 'long', month: 'long', day: 'numeric' })
 
   const pickupText = (() => {
@@ -49,6 +54,19 @@ export function Today({ snap, me, now, go }: Props) {
         {next && <span className="muted small">{relative(Date.parse(next.pickup_at), now)} · {next.place_name}</span>}
       </button>
 
+      <button className="tile" onClick={() => go('calendar')}>
+        <span className="tile-label">Šiandien kalendoriuje</span>
+        {todayEvents.length ? (
+          todayEvents.slice(0, 3).map((e) => (
+            <span key={e.id}>
+              <b className="t">{hhmm(e.starts_at)}</b> {e.title}
+            </span>
+          ))
+        ) : (
+          <span className="muted">Nieko nesuplanuota.</span>
+        )}
+      </button>
+
       <div className="tiles">
         <button className="tile" onClick={() => go('chores')}>
           <span className="tile-label">Mano darbai</span>
@@ -61,6 +79,8 @@ export function Today({ snap, me, now, go }: Props) {
           <span className="muted small">{list.slice(0, 3).map((i) => i.name.toLowerCase()).join(', ') || 'Nieko netrūksta'}</span>
         </button>
       </div>
+
+      <Notes snap={snap} me={me} />
 
       <h3 className="group">Kas vyko</h3>
       <ul className="feed">

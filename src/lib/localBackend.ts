@@ -1,5 +1,5 @@
-import type { Backend, NewChore, NewMember, NewPickup, Snapshot } from './backend'
-import type { Activity, Chore, Family, Item, Member, Pickup } from './types'
+import type { Backend, NewChore, NewEvent, NewMember, NewPickup, Snapshot } from './backend'
+import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Pickup } from './types'
 
 /**
  * Stores everything in this browser and syncs between its tabs.
@@ -12,11 +12,13 @@ interface Db {
   items: Item[]
   activity: Activity[]
   chores: Chore[]
+  events: CalEvent[]
+  notes: Note[]
 }
 
 const KEY = 'homeloop-local-db'
 const FAMILY_KEY = 'homeloop-local-family'
-const empty = (): Db => ({ families: [], members: [], pickups: [], items: [], activity: [], chores: [] })
+const empty = (): Db => ({ families: [], members: [], pickups: [], items: [], activity: [], chores: [], events: [], notes: [] })
 
 function read(): Db {
   try {
@@ -30,10 +32,15 @@ const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('
 const listeners = new Set<() => void>()
 channel?.addEventListener('message', () => listeners.forEach((l) => l()))
 
-function write(mutate: (db: Db) => void) {
-  const db = read()
-  mutate(db)
-  localStorage.setItem(KEY, JSON.stringify(db))
+/** Read-modify-write under a cross-tab lock, so two tabs writing at once don't lose each other's change. */
+async function write(mutate: (db: Db) => void): Promise<void> {
+  const run = () => {
+    const db = read()
+    mutate(db)
+    localStorage.setItem(KEY, JSON.stringify(db))
+  }
+  if (navigator.locks) await navigator.locks.request('homeloop-local-db', run)
+  else run()
   channel?.postMessage('change')
   listeners.forEach((l) => l())
 }
@@ -50,7 +57,7 @@ export const localBackend: Backend = {
   },
   async createFamily(name) {
     const family: Family = { id: id(), name, code: code(), clock_offset_min: 0 }
-    write((db) => db.families.push(family))
+    await write((db) => db.families.push(family))
     localStorage.setItem(FAMILY_KEY, family.id)
     return family
   },
@@ -75,6 +82,8 @@ export const localBackend: Backend = {
       items: mine(db.items),
       activity: mine(db.activity),
       chores: mine(db.chores),
+      events: mine(db.events),
+      notes: mine(db.notes),
     }
   },
   subscribe(_fid, onChange) {
@@ -83,13 +92,13 @@ export const localBackend: Backend = {
   },
   async addMembers(fid, members: NewMember[]) {
     const rows: Member[] = members.map((m) => ({
-      lat: null, lng: null, loc_label: null, loc_at: null, points: 0, ...m, id: id(), family_id: fid,
+      lat: null, lng: null, loc_label: null, loc_at: null, accuracy: null, points: 0, ...m, id: id(), family_id: fid,
     }))
-    write((db) => db.members.push(...rows))
+    await write((db) => db.members.push(...rows))
     return rows
   },
   async updateMember(mid, patch) {
-    write((db) => {
+    await write((db) => {
       const m = db.members.find((x) => x.id === mid)
       if (m) Object.assign(m, patch)
     })
@@ -99,11 +108,11 @@ export const localBackend: Backend = {
       status: 'open', claimed_by: null, asked_member: null, asked_at: null, declined: [],
       version: 0, created_at: nowIso(), ...p, id: id(), family_id: fid,
     }
-    write((db) => db.pickups.push(row))
+    await write((db) => db.pickups.push(row))
   },
   async updatePickup(pid, version, patch) {
     let ok = false
-    write((db) => {
+    await write((db) => {
       const p = db.pickups.find((x) => x.id === pid)
       if (p && p.version === version) {
         Object.assign(p, patch, { version: version + 1 })
@@ -113,49 +122,61 @@ export const localBackend: Backend = {
     return ok
   },
   async deletePickup(pid) {
-    write((db) => (db.pickups = db.pickups.filter((p) => p.id !== pid)))
+    await write((db) => (db.pickups = db.pickups.filter((p) => p.id !== pid)))
   },
   async addItem(fid, name, addedBy) {
-    write((db) =>
+    await write((db) =>
       db.items.push({ id: id(), family_id: fid, name, done: false, added_by: addedBy, created_at: nowIso() }),
     )
   },
   async updateItem(iid, patch) {
-    write((db) => {
+    await write((db) => {
       const i = db.items.find((x) => x.id === iid)
       if (i) Object.assign(i, patch)
     })
   },
   async deleteItems(ids) {
-    write((db) => (db.items = db.items.filter((i) => !ids.includes(i.id))))
+    await write((db) => (db.items = db.items.filter((i) => !ids.includes(i.id))))
   },
   async addChore(fid, c: NewChore) {
-    write((db) =>
+    await write((db) =>
       db.chores.push({
         assignee: null, ...c, id: id(), family_id: fid, done_by: null, done_at: null, created_at: nowIso(),
       }),
     )
   },
   async updateChore(cid, patch) {
-    write((db) => {
+    await write((db) => {
       const c = db.chores.find((x) => x.id === cid)
       if (c) Object.assign(c, patch)
     })
   },
   async deleteChore(cid) {
-    write((db) => (db.chores = db.chores.filter((c) => c.id !== cid)))
+    await write((db) => (db.chores = db.chores.filter((c) => c.id !== cid)))
   },
   async addPoints(mid, points) {
-    write((db) => {
+    await write((db) => {
       const m = db.members.find((x) => x.id === mid)
       if (m) m.points = (m.points ?? 0) + points
     })
   },
+  async addEvent(fid, e: NewEvent) {
+    await write((db) => db.events.push({ ...e, id: id(), family_id: fid, created_at: nowIso() }))
+  },
+  async deleteEvent(eid) {
+    await write((db) => (db.events = db.events.filter((e) => e.id !== eid)))
+  },
+  async addNote(fid, n) {
+    await write((db) => db.notes.push({ ...n, id: id(), family_id: fid, created_at: nowIso() }))
+  },
+  async deleteNote(nid) {
+    await write((db) => (db.notes = db.notes.filter((n) => n.id !== nid)))
+  },
   async log(fid, kind, text) {
-    write((db) => db.activity.push({ id: id(), family_id: fid, kind, text, created_at: nowIso() }))
+    await write((db) => db.activity.push({ id: id(), family_id: fid, kind, text, created_at: nowIso() }))
   },
   async setClockOffset(fid, minutes) {
-    write((db) => {
+    await write((db) => {
       const f = db.families.find((x) => x.id === fid)
       if (f) f.clock_offset_min = minutes
     })

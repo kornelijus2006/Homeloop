@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
-import { PARENT_SPOTS } from './lib/places'
 import type { Member, Role } from './lib/types'
 import { hhmm } from './lib/format'
 import { Avatar } from './ui'
@@ -22,29 +21,6 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
   const kids = snap.members.filter((m) => m.role === 'child')
   const link = `${location.origin}${location.pathname}?kodas=${snap.family.code}`
   const offset = snap.family.clock_offset_min
-
-  async function setSpot(m: Member, value: string) {
-    if (value === 'gps') {
-      if (!navigator.geolocation) return setMsg('Šis telefonas neturi vietos nustatymo.')
-      navigator.geolocation.getCurrentPosition(
-        (pos) =>
-          backend.updateMember(m.id, {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            loc_label: 'Tikra vieta',
-            loc_at: new Date().toISOString(),
-          }),
-        () => setMsg('Vietos negauta. Leiskite naršyklei naudoti vietą arba pasirinkite iš sąrašo.'),
-        { enableHighAccuracy: false, timeout: 10_000 },
-      )
-      return
-    }
-    if (value === 'none') {
-      return backend.updateMember(m.id, { lat: null, lng: null, loc_label: null, loc_at: null })
-    }
-    const s = PARENT_SPOTS[Number(value)]
-    await backend.updateMember(m.id, { lat: s.lat, lng: s.lng, loc_label: s.name, loc_at: new Date().toISOString() })
-  }
 
   async function share() {
     const text = `Prisijunk prie mūsų šeimos Homeloop programėlėje. Kodas: ${snap.family.code}`
@@ -77,40 +53,18 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
         </button>
       </div>
 
-      <h3 className="group">Suaugę: kur esate dabar</h3>
-      {adults.map((m) => {
-        const spot = PARENT_SPOTS.findIndex((s) => s.lat === m.lat && s.lng === m.lng)
-        const value = m.lat == null ? 'none' : spot >= 0 ? String(spot) : 'gps'
-        return (
-          <div className="member" key={m.id}>
-            <Avatar m={m} />
-            <span className="name">
-              <b>{m.name}</b>
-              {m.id === me.id && <span className="muted"> (tu)</span>}
-              <br />
-              <span className="muted small">{m.loc_at ? `atnaujinta ${hhmm(m.loc_at)}` : 'vieta nežinoma'}</span>
-            </span>
-            <select
-              aria-label={`${m.name} vieta`}
-              value={value}
-              disabled={m.id !== me.id && backend.kind === 'supabase'}
-              onChange={(e) => setSpot(m, e.target.value)}
-            >
-              {PARENT_SPOTS.map((s, i) => (
-                <option key={s.name} value={i}>
-                  {s.name}
-                </option>
-              ))}
-              <option value="gps">{m.id === me.id ? 'Mano tikra vieta' : 'Tikra vieta'}</option>
-              <option value="none">Nesidalinu</option>
-            </select>
-          </div>
-        )
-      })}
-      <p className="muted small">
-        Vaikų vieta nesekama. Suaugusiųjų vieta naudojama tik tam, kad Homeloop žinotų, ko klausti pirmiausia. Ją mato tik
-        jūsų šeima.
-      </p>
+      <h3 className="group">Suaugę</h3>
+      {adults.map((m) => (
+        <div className="member" key={m.id}>
+          <Avatar m={m} />
+          <span className="name">
+            <b>{m.name}</b>
+            {m.id === me.id && <span className="muted"> (tu)</span>}
+            <br />
+            <span className="muted small">gali paimti vaikus · {m.points} tšk.</span>
+          </span>
+        </div>
+      ))}
 
       <h3 className="group">Vaikai</h3>
       {kids.map((m) => (
@@ -119,9 +73,14 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
           <span className="name">
             <b>{m.name}</b>
             {m.id === me.id && <span className="muted"> (tu)</span>}
+            <br />
+            <span className="muted small">{m.points} tšk.</span>
           </span>
         </div>
       ))}
+      <p className="muted small">
+        Kiekvieno šeimos nario vieta rodoma skiltyje „Kur visi“, kol jo telefone atidarytas Homeloop. Ją mato tik ši šeima.
+      </p>
       <AddMember familyId={snap.family.id} used={snap.members.length} />
 
       <h3 className="group">Demonstracinis laikas</h3>

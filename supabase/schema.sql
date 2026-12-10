@@ -24,7 +24,7 @@ create table if not exists members (
   name text not null,
   role text not null check (role in ('parent', 'child')),
   color text not null,
-  -- Only adults share a location, only to rank who is nearest to a pickup. Children are never located.
+  -- Live GPS position, shared with the family while the app is open. Only the latest point is kept, no history.
   lat double precision,
   lng double precision,
   loc_label text,
@@ -33,6 +33,7 @@ create table if not exists members (
 );
 
 alter table members add column if not exists points integer not null default 0;
+alter table members add column if not exists accuracy double precision;
 
 create table if not exists pickups (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +73,26 @@ create table if not exists chores (
   created_at timestamptz not null default now()
 );
 
+create table if not exists events (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  title text not null,
+  starts_at timestamptz not null,
+  duration_min integer not null default 0,
+  member_ids uuid[] not null default '{}',
+  created_by uuid references members on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists notes (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  text text not null,
+  color text not null default '#ffd84d',
+  author uuid references members on delete set null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists activity (
   id uuid primary key default gen_random_uuid(),
   family_id uuid not null references families on delete cascade,
@@ -94,6 +115,8 @@ alter table pickups enable row level security;
 alter table items enable row level security;
 alter table activity enable row level security;
 alter table chores enable row level security;
+alter table events enable row level security;
+alter table notes enable row level security;
 
 drop policy if exists fam_read on families;
 create policy fam_read on families for select using (is_member(id));
@@ -106,7 +129,7 @@ create policy own_memberships on memberships for select using (user_id = auth.ui
 do $$
 declare t text;
 begin
-  foreach t in array array['members', 'pickups', 'items', 'activity', 'chores'] loop
+  foreach t in array array['members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes'] loop
     execute format('drop policy if exists family_rows on %I', t);
     execute format(
       'create policy family_rows on %I for all using (is_member(family_id)) with check (is_member(family_id))', t);
@@ -155,11 +178,13 @@ alter table pickups replica identity full;
 alter table items replica identity full;
 alter table activity replica identity full;
 alter table chores replica identity full;
+alter table events replica identity full;
+alter table notes replica identity full;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['families', 'members', 'pickups', 'items', 'activity', 'chores'] loop
+  foreach t in array array['families', 'members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes'] loop
     if not exists (
       select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t
     ) then

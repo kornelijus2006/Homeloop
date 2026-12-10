@@ -1,6 +1,6 @@
 # Homeloop
 
-**Visa šeima vienoje programėlėje.** Homeloop yra šeimos arba poros programėlė: bendras pirkinių sąrašas, namų darbai su taškais ir vaikų paėmimai iš mokyklos ar būrelių. Visi telefonai sinchronizuojasi realiu laiku.
+**Visa šeima vienoje programėlėje.** Homeloop yra šeimos arba poros programėlė: kalendorius, bendras pirkinių sąrašas, namų darbai su taškais, šaldytuvo lapeliai, gyvas „kur visi“ žemėlapis ir vaikų paėmimai iš mokyklos ar būrelių. Visi telefonai sinchronizuojasi realiu laiku.
 
 Skirtumas nuo kitų šeimos programėlių: Homeloop ne tik saugo sąrašus, bet ir pats organizuoja.
 
@@ -22,10 +22,12 @@ Logika: `src/lib/escalation.ts` (paėmimai) ir `src/lib/chores.ts` (darbai). Abi
 
 ## Privatumas
 
-- Vaikų vieta **niekada** nesekama.
-- Suaugęs pats pasirenka, ar dalintis vieta (tikra GPS vieta, apytikslė vieta iš sąrašo arba „Nesidalinu“). Ji naudojama tik nuspręsti, ko klausti pirmiausia.
+- **Gyva vieta** (kaip Life360): kiekvieno šeimos nario, ir vaikų, vieta rodoma skiltyje „Kur visi“. Vieta imama iš telefono GPS, kol Homeloop atidarytas; naršyklė pati paklausia leidimo.
+- Saugoma tik **paskutinė** vieta, be judėjimo istorijos. Ją mato tik ta šeima.
+- Paėmimams vieta naudojama nuspręsti, ko klausti pirmiausia.
 - Kiekvienas telefonas prisijungia anonimiškai; duomenų bazės eilutės lygio saugumas (RLS) leidžia matyti tik tos šeimos duomenis, prie kurios prisijungta su šeimos kodu (`supabase/schema.sql`).
 - Demonstracijoje naudojami tik išgalvoti šeimos nariai.
+- Apribojimas: tinklapis negauna vietos, kai užrakintas telefonas ar uždaryta naršyklė. Sekimui fone reikėtų mobiliosios programėlės (kitas žingsnis).
 
 ## Paleidimas
 
@@ -51,7 +53,7 @@ Adresas su `?local` visada naudoja vietinį režimą.
 
 ## Technologijos
 
-React + TypeScript + Vite, Supabase (Postgres, Realtime, anoniminė autentifikacija), Vitest, Playwright. Talpinama GitHub Pages.
+React + TypeScript + Vite, Leaflet + OpenStreetMap, Supabase (Postgres, Realtime, anoniminė autentifikacija), Vitest, Playwright. Talpinama GitHub Pages.
 
 ## Ankstesnis darbas
 

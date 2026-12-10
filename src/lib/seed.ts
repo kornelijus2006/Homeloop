@@ -1,21 +1,23 @@
 import type { Backend, NewMember } from './backend'
 import { PARENT_SPOTS, PICKUP_PLACES } from './places'
 
-const at = (spot: number) => ({
-  lat: PARENT_SPOTS[spot].lat,
-  lng: PARENT_SPOTS[spot].lng,
-  loc_label: PARENT_SPOTS[spot].name,
-  loc_at: new Date().toISOString(),
+// Last known positions for the sample family, so the map isn't empty before real phones join.
+const at = (p: { lat: number; lng: number; name: string }, minAgo = 3) => ({
+  lat: p.lat,
+  lng: p.lng,
+  loc_label: p.name,
+  loc_at: new Date(Date.now() - minAgo * 60_000).toISOString(),
+  accuracy: 20,
 })
 
 /** A fictional sample family, so the app can be tried without typing anything. */
 export const SAMPLE_MEMBERS: NewMember[] = [
-  { name: 'Mama', role: 'parent', color: '#e4572e', ...at(0) },
-  { name: 'Tėtis', role: 'parent', color: '#2f5fd0', ...at(4) },
-  { name: 'Senelė', role: 'parent', color: '#7a4fb8', ...at(1) },
-  { name: 'Ema', role: 'child', color: '#d63c78' },
-  { name: 'Lukas', role: 'child', color: '#12907c' },
-  { name: 'Gabija', role: 'child', color: '#d98a00' },
+  { name: 'Mama', role: 'parent', color: '#e4572e', ...at(PARENT_SPOTS[0], 2) },
+  { name: 'Tėtis', role: 'parent', color: '#2f5fd0', ...at(PARENT_SPOTS[4], 6) },
+  { name: 'Senelė', role: 'parent', color: '#7a4fb8', ...at(PARENT_SPOTS[1], 12) },
+  { name: 'Ema', role: 'child', color: '#d63c78', ...at(PICKUP_PLACES[0], 4) },
+  { name: 'Lukas', role: 'child', color: '#12907c', ...at({ ...PICKUP_PLACES[0], lat: 54.7091, lng: 25.3004 }, 1) },
+  { name: 'Gabija', role: 'child', color: '#d98a00', ...at(PICKUP_PLACES[2], 5) },
 ]
 
 export async function seedSampleFamily(backend: Backend, familyId: string, now: number) {
@@ -47,6 +49,21 @@ export async function seedSampleFamily(backend: Backend, familyId: string, now: 
   await backend.addChore(familyId, { title: 'Išsiurbti svetainę', points: 10, repeat: 'weekly' })
   await backend.addChore(familyId, { title: 'Palaistyti gėles', points: 5, repeat: 'weekly' })
   await backend.addChore(familyId, { title: 'Sumokėti už internetą', points: 5, repeat: 'none', assignee: by('Tėtis').id })
+  const day = (offsetDays: number, h: number, m = 0) => {
+    const d = new Date(now)
+    d.setDate(d.getDate() + offsetDays)
+    d.setHours(h, m, 0, 0)
+    return d.toISOString()
+  }
+  const saturday = (6 - new Date(now).getDay() + 7) % 7 || 7
+  await backend.addEvent(familyId, { title: 'Krepšinio rungtynės', starts_at: day(0, 18), duration_min: 90, member_ids: [by('Lukas').id], created_by: by('Mama').id })
+  await backend.addEvent(familyId, { title: 'Šeimos vakarienė', starts_at: day(0, 19, 30), duration_min: 60, member_ids: [], created_by: by('Mama').id })
+  await backend.addEvent(familyId, { title: 'Odontologas', starts_at: day(1, 10), duration_min: 30, member_ids: [by('Gabija').id, by('Mama').id], created_by: by('Mama').id })
+  await backend.addEvent(familyId, { title: 'Emos tėvų susirinkimas', starts_at: day(2, 17, 30), duration_min: 60, member_ids: [by('Tėtis').id], created_by: by('Tėtis').id })
+  await backend.addEvent(familyId, { title: 'Senelės gimtadienis', starts_at: day(saturday, 14), duration_min: 180, member_ids: [], created_by: by('Senelė').id })
+  await backend.addNote(familyId, { text: 'Penktadienį Gabijos ekskursija – įdėti 10 € ir sumuštinį', color: '#ffd84d', author: by('Mama').id })
+  await backend.addNote(familyId, { text: 'Kas suvalgė paskutinį jogurtą?', color: '#ffb3c7', author: by('Tėtis').id })
+  await backend.addNote(familyId, { text: 'Wi-Fi: Homeloop-5G', color: '#b8ecd7', author: by('Ema').id })
   for (const name of ['Pienas', 'Duona', 'Obuoliai']) {
     await backend.addItem(familyId, name, by('Mama').id)
   }

@@ -261,3 +261,80 @@ h3.group { font-size: 15px; font-weight: 700; color: var(--ink-2); margin: 22px 
 .panel.fair { border: 2px dashed var(--asking); }
 .panel.fair select { border: 1.5px solid var(--line); border-radius: var(--r-sm); background: #fff; min-height: 48px; padding: 8px; flex: 0 0 38%; }
 .item .assignee { border: 1.5px solid var(--line); border-radius: var(--r-sm); background: #fff; padding: 6px; font-size: 13px; max-width: 100px; }
+
+/* ---------- Calendar ---------- */
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 6px; }
+.days button {
+  border: 2px solid transparent; background: var(--card); border-radius: var(--r-md);
+  padding: 6px 0 8px; font-weight: 700; font-size: 12px; color: var(--ink-2);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px;
+}
+.days button b { font-size: 19px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.days button.today { border-color: var(--line); }
+.days button.on { background: var(--ink); border-color: var(--ink); color: #c9d1e3; }
+.days button.on b { color: #fff; }
+.days .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--asking); }
+.days .dot.none { visibility: hidden; }
+.event {
+  display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left;
+  background: var(--card); border: 0; border-left: 5px solid var(--c); border-radius: var(--r-md);
+  padding: 12px; margin-bottom: 8px;
+}
+.event.pickup { background: #fff; border-left-style: dashed; }
+.event.pickup.nobody { background: var(--nobody-bg); }
+.event.pickup.asking, .event.pickup.open { background: var(--asking-bg); }
+.ev-time { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; min-width: 52px; }
+.ev-time small { display: block; font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.ev-body { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.ev-body b { font-size: 16px; }
+.ev-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+  background: var(--paper); border: 1.5px solid transparent; padding: 2px 10px 2px 2px; font-size: 13px; font-weight: 600;
+}
+.chip .av { width: 22px; height: 22px; font-size: 11px; }
+.chip.all { padding: 3px 10px; }
+.chip.picked { border-color: var(--ink); background: #fff; }
+button.chip { min-height: 34px; }
+fieldset.who-pick { border: 0; padding: 0; margin: 0 0 12px; }
+fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
+
+/* ---------- Fridge notes ---------- */
+.notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 2px 8px; }
+.sticky {
+  position: relative; border-radius: 3px 3px 16px 3px; padding: 18px 12px 10px; min-height: 96px;
+  transform: rotate(var(--r)); box-shadow: 0 8px 14px -8px rgba(20,33,61,.35); color: #2b2200;
+}
+.sticky::before {
+  content: ''; position: absolute; top: -7px; left: 50%; width: 16px; height: 16px; margin-left: -8px;
+  border-radius: 50%; background: var(--ink); box-shadow: inset -3px -3px 0 rgba(255,255,255,.25);
+}
+.sticky p { margin: 0 0 6px; font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.sticky small { font-size: 12px; opacity: .75; }
+.unstick { position: absolute; top: 2px; right: 2px; border: 0; background: none; width: 32px; height: 32px; font-size: 18px; color: rgba(0,0,0,.45); }
+.add .swatches { display: flex; gap: 4px; align-items: center; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.1); padding: 0; flex: none; }
+.swatch[aria-checked='true'] { border-color: var(--ink); box-shadow: 0 0 0 2px #fff inset; }
+.tile .t { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Map ---------- */
+.map { height: 52dvh; min-height: 300px; border-radius: var(--r-lg); overflow: hidden; background: #dfe5ee; z-index: 0; }
+.loc-status { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin: -6px 2px 10px; }
+.loc-status.on .dot { background: var(--going); }
+.loc-status.denied .dot { background: var(--nobody); }
+.pin {
+  --c: var(--ink);
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% 50% 50% 6px;
+  transform: rotate(-45deg); background: var(--c); border: 3px solid #fff; box-shadow: 0 6px 14px rgba(20,33,61,.35);
+}
+.pin b { transform: rotate(45deg); color: #fff; font: 800 17px Onest, system-ui, sans-serif; }
+.pin.me { border-color: var(--asking); }
+.who-where { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.who-where button {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  border: 0; background: var(--card); border-radius: var(--r-md); padding: 10px 12px;
+}
+.who-where small { display: block; color: var(--ink-2); font-size: 12px; }
+.who-where button:disabled { opacity: .6; cursor: default; }
+.tabs button { font-size: 10.5px; }

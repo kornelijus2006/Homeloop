@@ -11,6 +11,9 @@ import { Avatar, icons } from './ui'
 import { Welcome, WhoAmI } from './Welcome'
 import { Chores } from './Chores'
 import { Today, type Tab } from './Today'
+import { Calendar } from './Calendar'
+import { MapView } from './MapView'
+import { useLiveLocation } from './lib/useLiveLocation'
 
 const meKey = (fid: string) => 'homeloop-me-' + fid
 
@@ -38,6 +41,7 @@ export default function App() {
   }, [familyId])
 
   const me = snap?.members.find((m) => m.id === meId) ?? null
+  const locState = useLiveLocation(me?.id ?? null)
 
   // ---- The engine: every open phone checks the pickups; the version check lets only one of them act. ----
   const running = useRef(false)
@@ -153,6 +157,8 @@ export default function App() {
         {tab === 'today' && <Today snap={snap} me={me} now={now} go={setTab} />}
         {tab === 'pickups' && <Pickups snap={snap} me={me} now={now} />}
         {tab === 'chores' && <Chores snap={snap} me={me} now={now} />}
+        {tab === 'calendar' && <Calendar snap={snap} me={me} now={now} go={setTab} />}
+        {tab === 'map' && <MapView snap={snap} me={me} locState={locState} />}
         {tab === 'list' && <Shopping snap={snap} me={me} />}
         {tab === 'family' && (
           <Family
@@ -175,18 +181,18 @@ export default function App() {
       <nav className="tabs" aria-label="Skiltys">
         {(
           [
-            ['today', 'Šiandien', icons.today, 0],
+            ['today', 'Šiandien', icons.today, alerts],
+            ['calendar', 'Kalendorius', icons.calendar, 0],
             ['list', 'Pirkiniai', icons.list, listCount],
             ['chores', 'Darbai', icons.chores, choreCount],
-            ['pickups', 'Paėmimai', icons.pickup, alerts],
-            ['family', 'Šeima', icons.family, 0],
+            ['map', 'Kur visi', icons.map, 0],
           ] as const
         ).map(([id, label, icon, n]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+          <button key={id} aria-current={tab === id || (id === 'today' && tab === 'pickups') ? 'page' : undefined} onClick={() => setTab(id)}>
             {icon}
             {label}
             {n > 0 && (
-              <span className="badge" style={id === 'pickups' ? undefined : { background: 'var(--ink)' }}>
+              <span className="badge" style={id === 'today' ? undefined : { background: 'var(--ink)' }}>
                 {n}
               </span>
             )}

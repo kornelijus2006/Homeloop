@@ -5,7 +5,7 @@ import type { Member, Pickup } from './types'
 const school = { place_lat: 54.6872, place_lng: 25.2797 } // Vilnius old town
 
 function parent(id: string, lat: number | null, lng: number | null): Member {
-  return { id, family_id: 'f', name: id, role: 'parent', color: '#000', lat, lng, loc_label: null, loc_at: null, points: 0 }
+  return { id, family_id: 'f', name: id, role: 'parent', color: '#000', lat, lng, loc_label: null, loc_at: null, accuracy: null, points: 0 }
 }
 const kid: Member = { ...parent('kid', 54.6872, 25.2797), role: 'child' }
 

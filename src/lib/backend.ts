@@ -1,4 +1,4 @@
-import type { Activity, Chore, Family, Item, Member, Pickup } from './types'
+import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Pickup } from './types'
 
 export interface Snapshot {
   family: Family
@@ -7,14 +7,18 @@ export interface Snapshot {
   items: Item[]
   activity: Activity[]
   chores: Chore[]
+  events: CalEvent[]
+  notes: Note[]
 }
 
 export type NewMember = Pick<Member, 'name' | 'role' | 'color'> &
-  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at'>>
+  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at' | 'accuracy'>>
 export type NewPickup = Pick<Pickup, 'child_id' | 'place_name' | 'place_lat' | 'place_lng' | 'pickup_at'> &
   Partial<Pick<Pickup, 'status' | 'claimed_by'>>
 
 export type NewChore = Pick<Chore, 'title' | 'points' | 'repeat'> & Partial<Pick<Chore, 'assignee'>>
+
+export type NewEvent = Pick<CalEvent, 'title' | 'starts_at' | 'duration_min' | 'member_ids' | 'created_by'>
 
 /** Everything the app needs from storage. Two implementations: Supabase (real sync) and local (one browser). */
 export interface Backend {
@@ -45,6 +49,11 @@ export interface Backend {
   deleteChore(id: string): Promise<void>
   /** Adds points to a member (atomic on the server). */
   addPoints(memberId: string, points: number): Promise<void>
+
+  addEvent(familyId: string, e: NewEvent): Promise<void>
+  deleteEvent(id: string): Promise<void>
+  addNote(familyId: string, n: Pick<Note, 'text' | 'color' | 'author'>): Promise<void>
+  deleteNote(id: string): Promise<void>
 
   log(familyId: string, kind: Activity['kind'], text: string): Promise<void>
   setClockOffset(familyId: string, minutes: number): Promise<void>

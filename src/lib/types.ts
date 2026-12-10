@@ -14,11 +14,13 @@ export interface Member {
   name: string
   role: Role
   color: string
-  /** Only parents share a location, and only for pickups. Children are never located. */
+  /** Live position from the phone's GPS, shared with the family while the app is open. */
   lat: number | null
   lng: number | null
   loc_label: string | null
   loc_at: string | null
+  /** GPS accuracy in metres. */
+  accuracy: number | null
   /** Points earned for finished chores. */
   points: number
 }
@@ -70,5 +72,27 @@ export interface Chore {
   repeat: Repeat
   done_by: string | null
   done_at: string | null
+  created_at: string
+}
+
+export interface CalEvent {
+  id: string
+  family_id: string
+  title: string
+  starts_at: string
+  /** Minutes; 0 = no set length. */
+  duration_min: number
+  /** Who it is for; empty = whole family. */
+  member_ids: string[]
+  created_by: string | null
+  created_at: string
+}
+
+export interface Note {
+  id: string
+  family_id: string
+  text: string
+  color: string
+  author: string | null
   created_at: string
 }

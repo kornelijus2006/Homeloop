@@ -3,7 +3,7 @@ import type { Backend, Snapshot } from './backend'
 import type { Family, Member } from './types'
 
 const FAMILY_KEY = 'homeloop-family'
-const TABLES = ['families', 'members', 'pickups', 'items', 'activity', 'chores'] as const
+const TABLES = ['families', 'members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes'] as const
 
 /**
  * Real sync between phones. Each phone signs in anonymously; row-level security
@@ -53,13 +53,15 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       localStorage.removeItem(FAMILY_KEY)
     },
     async load(fid): Promise<Snapshot> {
-      const [family, members, pickups, items, activity, chores] = await Promise.all([
+      const [family, members, pickups, items, activity, chores, events, notes] = await Promise.all([
         sb.from('families').select('*').eq('id', fid).single(),
         sb.from('members').select('*').eq('family_id', fid),
         sb.from('pickups').select('*').eq('family_id', fid),
         sb.from('items').select('*').eq('family_id', fid),
         sb.from('activity').select('*').eq('family_id', fid).order('created_at', { ascending: false }).limit(50),
         sb.from('chores').select('*').eq('family_id', fid),
+        sb.from('events').select('*').eq('family_id', fid),
+        sb.from('notes').select('*').eq('family_id', fid),
       ])
       return {
         family: check(family),
@@ -68,6 +70,8 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
         items: check(items),
         activity: check(activity).reverse(),
         chores: check(chores),
+        events: check(events),
+        notes: check(notes),
       }
     },
     subscribe(fid, onChange) {
@@ -120,6 +124,18 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     },
     async addPoints(memberId, points) {
       check(await sb.rpc('add_points', { p_member: memberId, p_points: points }))
+    },
+    async addEvent(fid, e) {
+      check(await sb.from('events').insert({ ...e, family_id: fid }))
+    },
+    async deleteEvent(id) {
+      check(await sb.from('events').delete().eq('id', id))
+    },
+    async addNote(fid, n) {
+      check(await sb.from('notes').insert({ ...n, family_id: fid }))
+    },
+    async deleteNote(id) {
+      check(await sb.from('notes').delete().eq('id', id))
     },
     async log(fid, kind, text) {
       check(await sb.from('activity').insert({ family_id: fid, kind, text }))

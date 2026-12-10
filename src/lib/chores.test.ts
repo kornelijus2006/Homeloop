@@ -3,7 +3,7 @@ import { fairAssign, isDone, load } from './chores'
 import type { Chore, Member } from './types'
 
 const member = (id: string, points = 0): Member => ({
-  id, family_id: 'f', name: id, role: 'child', color: '#000', lat: null, lng: null, loc_label: null, loc_at: null, points,
+  id, family_id: 'f', name: id, role: 'child', color: '#000', lat: null, lng: null, loc_label: null, loc_at: null, accuracy: null, points,
 })
 const chore = (id: string, p: Partial<Chore> = {}): Chore => ({
   id, family_id: 'f', title: id, assignee: null, points: 5, repeat: 'none', done_by: null, done_at: null, created_at: '', ...p,
