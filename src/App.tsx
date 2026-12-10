@@ -24,7 +24,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [toast, setToast] = useState<string | null>(null)
   const { snap, error } = useFamily(familyId ?? null)
-  const now = useNow(snap?.family.clock_offset_min ?? 0)
+  // The time-travel clock exists only in the local test mode; real families always use real time.
+  const clockOffset = backend.kind === 'local' ? (snap?.family.clock_offset_min ?? 0) : 0
+  const now = useNow(clockOffset)
   const params = new URLSearchParams(location.search)
 
   useEffect(() => {
@@ -202,7 +204,7 @@ export default function App() {
           {me.name}
         </button>
       </header>
-      {snap.family.clock_offset_min !== 0 && (
+      {clockOffset !== 0 && (
         <div className="demo-clock">Demonstracinis laikas: {hhmm(now)}</div>
       )}
 

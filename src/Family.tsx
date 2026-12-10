@@ -1,36 +1,46 @@
-import { useEffect, useState } from 'react'
-import type { Snapshot } from './lib/backend'
-import { backend } from './lib/config'
-import { takeGoogleError } from './lib/oauth'
-import type { Member, Role } from './lib/types'
-import { hhmm } from './lib/format'
-import { Avatar } from './ui'
-import { GoogleMark } from './Welcome'
+import { useEffect, useState } from "react";
+import type { Snapshot } from "./lib/backend";
+import { backend } from "./lib/config";
+import { takeGoogleError } from "./lib/oauth";
+import type { Member, Role } from "./lib/types";
+import { hhmm } from "./lib/format";
+import { Avatar } from "./ui";
+import { GoogleMark } from "./Welcome";
 
-const COLORS = ['#e4572e', '#2f5fd0', '#7a4fb8', '#d63c78', '#12907c', '#d98a00', '#3d7a2a', '#a1503a']
+const COLORS = [
+  "#e4572e",
+  "#2f5fd0",
+  "#7a4fb8",
+  "#d63c78",
+  "#12907c",
+  "#d98a00",
+  "#3d7a2a",
+  "#a1503a",
+];
 
 interface Props {
-  snap: Snapshot
-  me: Member
-  now: number
-  onSwitchMe: () => void
-  onLeave: () => void
+  snap: Snapshot;
+  me: Member;
+  now: number;
+  onSwitchMe: () => void;
+  onLeave: () => void;
 }
 
 export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
-  const [msg, setMsg] = useState<string | null>(null)
-  const adults = snap.members.filter((m) => m.role === 'parent')
-  const kids = snap.members.filter((m) => m.role === 'child')
-  const link = `${location.origin}${location.pathname}?kodas=${snap.family.code}`
-  const offset = snap.family.clock_offset_min
+  const [msg, setMsg] = useState<string | null>(null);
+  const adults = snap.members.filter((m) => m.role === "parent");
+  const kids = snap.members.filter((m) => m.role === "child");
+  const link = `${location.origin}${location.pathname}?kodas=${snap.family.code}`;
+  const offset = snap.family.clock_offset_min;
 
   async function share() {
-    const text = `Prisijunk prie mūsų šeimos Homeloop programėlėje. Kodas: ${snap.family.code}`
+    const text = `Prisijunk prie mūsų šeimos Homeloop programėlėje. Kodas: ${snap.family.code}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Homeloop', text, url: link })
+      if (navigator.share)
+        await navigator.share({ title: "Homeloop", text, url: link });
       else {
-        await navigator.clipboard.writeText(`${text}\n${link}`)
-        setMsg('Nuoroda nukopijuota.')
+        await navigator.clipboard.writeText(`${text}\n${link}`);
+        setMsg("Nuoroda nukopijuota.");
       }
     } catch {
       /* user closed the share sheet */
@@ -38,9 +48,10 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
   }
 
   async function notifications() {
-    if (!('Notification' in window)) return setMsg('Ši naršyklė pranešimų nepalaiko.')
-    const r = await Notification.requestPermission()
-    setMsg(r === 'granted' ? 'Pranešimai įjungti.' : 'Pranešimai neįjungti.')
+    if (!("Notification" in window))
+      return setMsg("Ši naršyklė pranešimų nepalaiko.");
+    const r = await Notification.requestPermission();
+    setMsg(r === "granted" ? "Pranešimai įjungti." : "Pranešimai neįjungti.");
   }
 
   return (
@@ -49,7 +60,9 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
 
       <div className="panel">
         <b>Pakvieskite šeimą</b>
-        <div className="code" aria-label="Šeimos kodas">{snap.family.code}</div>
+        <div className="code" aria-label="Šeimos kodas">
+          {snap.family.code}
+        </div>
         <button className="btn wide" onClick={share}>
           Siųsti kvietimą
         </button>
@@ -63,7 +76,9 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
             <b>{m.name}</b>
             {m.id === me.id && <span className="muted"> (tu)</span>}
             <br />
-            <span className="muted small">gali paimti vaikus · {m.points} tšk.</span>
+            <span className="muted small">
+              gali paimti vaikus · {m.points} tšk.
+            </span>
           </span>
         </div>
       ))}
@@ -81,34 +96,54 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
         </div>
       ))}
       <p className="muted small">
-        Kiekvieno šeimos nario vieta rodoma skiltyje „Kur visi“, kol jo telefone atidarytas Homeloop. Ją mato tik ši šeima.
+        Kiekvieno šeimos nario vieta rodoma skiltyje „Kur visi“, kol jo telefone
+        atidarytas Homeloop. Ją mato tik ši šeima.
       </p>
       <AddMember familyId={snap.family.id} used={snap.members.length} />
 
-      <h3 className="group">Demonstracinis laikas</h3>
-      <div className="panel">
-        <p style={{ marginTop: 0 }} className="small">
-          Prasukite laiką visiems šeimos telefonams, kad nereikėtų laukti valandos. Dabar: <b>{hhmm(now)}</b>
-          {offset !== 0 && ` (+${offset} min.)`}
-        </p>
-        <div className="row">
-          <button className="btn quiet sm" onClick={() => backend.setClockOffset(snap.family.id, offset + 10)}>
-            +10 min.
-          </button>
-          <button className="btn quiet sm" onClick={() => backend.setClockOffset(snap.family.id, offset + 30)}>
-            +30 min.
-          </button>
-          <button className="btn quiet sm" disabled={offset === 0} onClick={() => backend.setClockOffset(snap.family.id, 0)}>
-            Tikras laikas
-          </button>
-        </div>
-      </div>
+      {backend.kind === "local" && (
+        <>
+          <h3 className="group">Laiko prasukimas (tik testams)</h3>
+          <div className="panel">
+            <p style={{ marginTop: 0 }} className="small">
+              Prasukite laiką visiems šeimos telefonams, kad nereikėtų laukti
+              valandos. Dabar: <b>{hhmm(now)}</b>
+              {offset !== 0 && ` (+${offset} min.)`}
+            </p>
+            <div className="row">
+              <button
+                className="btn quiet sm"
+                onClick={() =>
+                  backend.setClockOffset(snap.family.id, offset + 10)
+                }
+              >
+                +10 min.
+              </button>
+              <button
+                className="btn quiet sm"
+                onClick={() =>
+                  backend.setClockOffset(snap.family.id, offset + 30)
+                }
+              >
+                +30 min.
+              </button>
+              <button
+                className="btn quiet sm"
+                disabled={offset === 0}
+                onClick={() => backend.setClockOffset(snap.family.id, 0)}
+              >
+                Tikras laikas
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
       <h3 className="group">Paskyra</h3>
       <Account />
 
       <h3 className="group">Šis telefonas</h3>
-      <div className="row" style={{ flexWrap: 'wrap' }}>
+      <div className="row" style={{ flexWrap: "wrap" }}>
         <button className="btn quiet" onClick={notifications}>
           Įjungti pranešimus
         </button>
@@ -116,7 +151,11 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
           Aš ne {me.name}
         </button>
       </div>
-      <button className="btn danger wide" style={{ marginTop: 8 }} onClick={onLeave}>
+      <button
+        className="btn danger wide"
+        style={{ marginTop: 8 }}
+        onClick={onLeave}
+      >
         Atsijungti nuo šeimos
       </button>
       {msg && (
@@ -125,33 +164,40 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
         </p>
       )}
     </>
-  )
+  );
 }
 
 function AddMember({ familyId, used }: { familyId: string; used: number }) {
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [role, setRole] = useState<Role>('child')
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<Role>("child");
   if (!open)
     return (
       <button className="btn quiet wide" onClick={() => setOpen(true)}>
         Pridėti šeimos narį
       </button>
-    )
+    );
   return (
     <form
       className="panel"
       onSubmit={async (e) => {
-        e.preventDefault()
-        if (!name.trim()) return
-        await backend.addMembers(familyId, [{ name: name.trim(), role, color: COLORS[used % COLORS.length] }])
-        setName('')
-        setOpen(false)
+        e.preventDefault();
+        if (!name.trim()) return;
+        await backend.addMembers(familyId, [
+          { name: name.trim(), role, color: COLORS[used % COLORS.length] },
+        ]);
+        setName("");
+        setOpen(false);
       }}
     >
       <label className="field">
         Vardas
-        <input value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+          required
+        />
       </label>
       <label className="field">
         Kas tai?
@@ -161,54 +207,77 @@ function AddMember({ familyId, used }: { familyId: string; used: number }) {
         </select>
       </label>
       <div className="row">
-        <button type="button" className="btn quiet" onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className="btn quiet"
+          onClick={() => setOpen(false)}
+        >
           Atšaukti
         </button>
         <button className="btn">Pridėti</button>
       </div>
     </form>
-  )
+  );
 }
 
 function Account() {
-  const [acc, setAcc] = useState<{ email: string | null; anonymous: boolean } | null>(null)
-  const [error, setError] = useState<string | null>(() => takeGoogleError())
+  const [acc, setAcc] = useState<{
+    email: string | null;
+    anonymous: boolean;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(() => takeGoogleError());
   useEffect(() => {
-    backend.account().then(setAcc).catch(() => setAcc(null))
-  }, [])
-  if (backend.kind === 'local') return <p className="muted small">Bandomajame režime paskyrų nėra.</p>
-  if (!acc) return null
+    backend
+      .account()
+      .then(setAcc)
+      .catch(() => setAcc(null));
+  }, []);
+  if (backend.kind === "local")
+    return <p className="muted small">Bandomajame režime paskyrų nėra.</p>;
+  if (!acc) return null;
   if (!acc.anonymous && acc.email) {
     return (
       <div className="panel account">
         <p style={{ margin: 0 }}>
           Prisijungta su Google: <b>{acc.email}</b>
         </p>
-        <p className="muted small">Pametus ar pakeitus telefoną, tiesiog prisijunk su Google, ir šeima bus vietoje.</p>
+        <p className="muted small">
+          Pametus ar pakeitus telefoną, tiesiog prisijunk su Google, ir šeima
+          bus vietoje.
+        </p>
         <button
           className="btn quiet wide"
           onClick={async () => {
-            await backend.signOut()
-            location.reload()
+            await backend.signOut();
+            location.reload();
           }}
         >
           Atsijungti
         </button>
       </div>
-    )
+    );
   }
   return (
     <div className="panel account">
       <p style={{ marginTop: 0 }}>
-        Dabar šeima išsaugota tik šiame telefone. Prisijunk su Google, kad pametus ar pakeitus telefoną šeimos neprarastum.
+        Dabar šeima išsaugota tik šiame telefone. Prisijunk su Google, kad
+        pametus ar pakeitus telefoną šeimos neprarastum.
       </p>
       <button
         className="btn google wide"
-        onClick={() => backend.signInWithGoogle().catch((e) => setError(e instanceof Error ? e.message : String(e)))}
+        onClick={() =>
+          backend
+            .signInWithGoogle()
+            .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+        }
       >
         <GoogleMark /> Prisijungti su Google
       </button>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
-  )
+  );
 }
