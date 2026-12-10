@@ -3,7 +3,8 @@ import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
 import { ANSWER_TIMEOUT_MIN, ASK_BEFORE_MIN, claim, decline, etaMinutes, rankParents } from './lib/escalation'
 import { accusative, dayLabel, genitive, hhmm, km, relative } from './lib/format'
-import { PICKUP_PLACES } from './lib/places'
+import { PICKUP_PLACES, type Place } from './lib/places'
+import { PlaceInput } from './PlaceInput'
 import type { Member, Pickup } from './lib/types'
 import { Avatar } from './ui'
 
@@ -181,17 +182,25 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
   const kids = snap.members.filter((m) => m.role === 'child')
   const inTwoHours = new Date(Math.ceil((now + 2 * 3600_000) / 900_000) * 900_000)
   const [childId, setChildId] = useState(kids[0]?.id ?? '')
-  const [place, setPlace] = useState(0)
+  const [place, setPlace] = useState<Place | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // Places this family picked before come first, then the sample places.
+  const known: Place[] = []
+  for (const p of [...snap.pickups].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+    if (!known.some((k) => k.name === p.place_name)) known.push({ name: p.place_name, lat: p.place_lat, lng: p.place_lng })
+  }
+  for (const p of PICKUP_PLACES) if (!known.some((k) => k.name === p.name)) known.push(p)
   const [time, setTime] = useState(hhmm(inTwoHours.getTime()))
   const [tomorrow, setTomorrow] = useState(false)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    if (!place) return setError('Pasirink vietą iš pasiūlymų sąrašo.')
     const [h, m] = time.split(':').map(Number)
     const d = new Date(now)
     d.setHours(h, m, 0, 0)
     if (tomorrow) d.setDate(d.getDate() + 1)
-    const pl = PICKUP_PLACES[place]
+    const pl = place
     await backend.addPickup(snap.family.id, {
       child_id: childId,
       place_name: pl.name,
@@ -216,16 +225,22 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
           ))}
         </select>
       </label>
-      <label className="field">
-        Iš kur?
-        <select value={place} onChange={(e) => setPlace(Number(e.target.value))}>
-          {PICKUP_PLACES.map((pl, i) => (
-            <option key={pl.name} value={i}>
-              {pl.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field">
+        <span aria-hidden="true">Iš kur?</span>
+        <PlaceInput
+          known={known}
+          value={place}
+          onChange={(p) => {
+            setPlace(p)
+            setError(null)
+          }}
+        />
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="row">
         <label className="field">
           Kada?
