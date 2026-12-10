@@ -300,6 +300,10 @@ end $$;
 
 grant execute on function vapid_public_key(), save_push(text, text, text, uuid, uuid, text) to authenticated;
 
+-- The server function signs in as service_role; new projects don't grant it table access either.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+
 -- Every minute, call the server function (deployed as "tick", without JWT verification: it only does work that is due).
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
