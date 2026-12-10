@@ -96,8 +96,8 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
 
       {backend.kind === 'local' && (
         <>
-          <h3 className="group">Laiko prasukimas (tik testams)</h3>
-          <div className="panel">
+          <h3 className="group test-only">Laiko prasukimas (tik testams)</h3>
+          <div className="panel test-only">
             <p style={{ marginTop: 0 }} className="small">
               Prasukite laiką visiems šeimos telefonams, kad nereikėtų laukti valandos. Dabar: <b>{hhmm(now)}</b>
               {offset !== 0 && ` (+${offset} min.)`}
@@ -195,7 +195,7 @@ function Account() {
       .then(setAcc)
       .catch(() => setAcc(null))
   }, [])
-  if (backend.kind === 'local') return <p className="muted small">{L('Bandomajame režime paskyrų nėra.', 'There are no accounts in test mode.')}</p>
+  if (backend.kind === 'local') return <p className="muted small test-only">{L('Bandomajame režime paskyrų nėra.', 'There are no accounts in test mode.')}</p>
   if (!acc) return null
   if (!acc.anonymous && acc.email) {
     return (

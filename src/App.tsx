@@ -75,6 +75,11 @@ export default function App() {
   const me = snap?.members.find((m) => m.id === meId) ?? null
   const locState = useLiveLocation(me?.id ?? null)
 
+  // A new section opens at its top, not wherever the last one was scrolled to.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab])
+
   // Keep the server's notification record for this phone current: who uses it and in which language.
   useEffect(() => {
     if (familyId && me?.id) refreshPush(familyId, me.id).catch(() => {})

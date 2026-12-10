@@ -49,7 +49,7 @@ export function PushPanel({ familyId, memberId }: { familyId: string; memberId: 
     )
   }
   if (state === 'unsupported') {
-    return <p className="muted small">{L('Šiame įrenginyje ar režime pranešimai neveikia.', "Notifications don't work on this device or in this mode.")}</p>
+    return <p className="muted small push-unsupported">{L('Šiame įrenginyje ar režime pranešimai neveikia.', "Notifications don't work on this device or in this mode.")}</p>
   }
   return (
     <div className="panel push">
