@@ -1,6 +1,6 @@
 import type { Member, Pickup } from './types'
 
-/** If nobody has claimed a pickup this many minutes before it, PickUpas starts asking. */
+/** If nobody has claimed a pickup this many minutes before it, Homeloop starts asking. */
 export const ASK_BEFORE_MIN = 60
 /** A parent who doesn't answer within this many minutes is skipped. */
 export const ANSWER_TIMEOUT_MIN = 10

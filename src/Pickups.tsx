@@ -53,18 +53,6 @@ export function Pickups({ snap, me, now }: Props) {
           </button>
         ))}
 
-      <h3 className="group">Kas vyko</h3>
-      <ul className="feed">
-        {snap.activity
-          .slice(-8)
-          .reverse()
-          .map((a) => (
-            <li key={a.id}>
-              <time>{hhmm(a.created_at)}</time>
-              <span>{a.text}</span>
-            </li>
-          ))}
-      </ul>
     </>
   )
 }
@@ -86,7 +74,7 @@ function statusLine(p: Pickup, snap: Snapshot, me: Member, now: number): string 
     }
     default: {
       const askAt = due - ASK_BEFORE_MIN * 60_000
-      return `Niekas neprisiėmė. PickUpas klaus ${relative(askAt, now)}`
+      return `Niekas neprisiėmė. Homeloop klaus ${relative(askAt, now)}`
     }
   }
 }
@@ -261,7 +249,7 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
   )
 }
 
-/** The question PickUpas puts to one adult, and the alarm when nobody is going. */
+/** The question Homeloop puts to one adult, and the alarm when nobody is going. */
 export function AskSheet({ snap, me, now }: Props) {
   const [dismissed, setDismissed] = useState<string[]>([])
   const [busy, setBusy] = useState(false)

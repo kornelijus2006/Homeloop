@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { backend } from './lib/config'
 import { applyStep, nextStep, rankParents } from './lib/escalation'
+import { isDone } from './lib/chores'
 import { accusative, genitive, hhmm, km } from './lib/format'
 import { useFamily, useNow } from './lib/useFamily'
 import { Family } from './Family'
@@ -8,14 +9,15 @@ import { AskSheet, Pickups } from './Pickups'
 import { Shopping } from './Shopping'
 import { Avatar, icons } from './ui'
 import { Welcome, WhoAmI } from './Welcome'
+import { Chores } from './Chores'
+import { Today, type Tab } from './Today'
 
-type Tab = 'pickups' | 'list' | 'family'
-const meKey = (fid: string) => 'pickupas-me-' + fid
+const meKey = (fid: string) => 'homeloop-me-' + fid
 
 export default function App() {
   const [familyId, setFamilyId] = useState<string | null | undefined>(undefined)
   const [meId, setMeId] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('pickups')
+  const [tab, setTab] = useState<Tab>('today')
   const [toast, setToast] = useState<string | null>(null)
   const { snap, error } = useFamily(familyId ?? null)
   const now = useNow(snap?.family.clock_offset_min ?? 0)
@@ -85,14 +87,14 @@ export default function App() {
     window.setTimeout(() => setToast(null), 4500)
   }, [snap, me])
 
-  // ---- System notification + vibration when PickUpas asks me ----
+  // ---- System notification + vibration when Homeloop asks me ----
   const askedFor = snap?.pickups.find((p) => p.status === 'asking' && p.asked_member === meId)
   useEffect(() => {
     if (!askedFor || !snap) return
     const child = snap.members.find((m) => m.id === askedFor.child_id)?.name ?? ''
     navigator.vibrate?.([200, 100, 200])
     if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-      new Notification('PickUpas', { body: `Ar gali paimti ${accusative(child)} ${hhmm(askedFor.pickup_at)}?` })
+      new Notification('Homeloop', { body: `Ar gali paimti ${accusative(child)} ${hhmm(askedFor.pickup_at)}?` })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedFor?.id, askedFor?.asked_member])
@@ -122,7 +124,7 @@ export default function App() {
           sessionStorage.setItem(meKey(familyId), id)
           localStorage.setItem(meKey(familyId), id)
           setMeId(id)
-          setTab('pickups')
+          setTab('today')
         }}
       />
     )
@@ -130,12 +132,13 @@ export default function App() {
 
   const alerts = snap.pickups.filter((p) => p.status === 'nobody' || (p.status === 'asking' && p.asked_member === me.id)).length
   const listCount = snap.items.filter((i) => !i.done).length
+  const choreCount = snap.chores.filter((c) => c.assignee === me.id && !isDone(c, now)).length
 
   return (
     <div className="app">
       <header className="top">
         <h1 className="wordmark">
-          Pick<span>Up</span>as
+          Home<span>loop</span>
         </h1>
         <button className="me" onClick={() => setTab('family')} aria-label={`Tu esi ${me.name}. Atidaryti šeimą`}>
           <Avatar m={me} />
@@ -147,7 +150,9 @@ export default function App() {
       )}
 
       <main>
+        {tab === 'today' && <Today snap={snap} me={me} now={now} go={setTab} />}
         {tab === 'pickups' && <Pickups snap={snap} me={me} now={now} />}
+        {tab === 'chores' && <Chores snap={snap} me={me} now={now} />}
         {tab === 'list' && <Shopping snap={snap} me={me} />}
         {tab === 'family' && (
           <Family
@@ -168,20 +173,25 @@ export default function App() {
       </main>
 
       <nav className="tabs" aria-label="Skiltys">
-        <button aria-current={tab === 'pickups' ? 'page' : undefined} onClick={() => setTab('pickups')}>
-          {icons.pickup}
-          Paėmimai
-          {alerts > 0 && <span className="badge">{alerts}</span>}
-        </button>
-        <button aria-current={tab === 'list' ? 'page' : undefined} onClick={() => setTab('list')}>
-          {icons.list}
-          Pirkiniai
-          {listCount > 0 && <span className="badge" style={{ background: 'var(--ink)' }}>{listCount}</span>}
-        </button>
-        <button aria-current={tab === 'family' ? 'page' : undefined} onClick={() => setTab('family')}>
-          {icons.family}
-          Šeima
-        </button>
+        {(
+          [
+            ['today', 'Šiandien', icons.today, 0],
+            ['list', 'Pirkiniai', icons.list, listCount],
+            ['chores', 'Darbai', icons.chores, choreCount],
+            ['pickups', 'Paėmimai', icons.pickup, alerts],
+            ['family', 'Šeima', icons.family, 0],
+          ] as const
+        ).map(([id, label, icon, n]) => (
+          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+            {icon}
+            {label}
+            {n > 0 && (
+              <span className="badge" style={id === 'pickups' ? undefined : { background: 'var(--ink)' }}>
+                {n}
+              </span>
+            )}
+          </button>
+        ))}
       </nav>
 
       <AskSheet snap={snap} me={me} now={now} />

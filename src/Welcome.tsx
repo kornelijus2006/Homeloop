@@ -24,10 +24,10 @@ export function Welcome({ onReady, initialCode }: { onReady: (familyId: string) 
   return (
     <div className="welcome">
       <h1>
-        Pick<span>Up</span>as
+        Home<span>loop</span>
       </h1>
-      <p className="lead">Kas šiandien paims vaikus? Susitarkite be dešimties skambučių.</p>
-      <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label="Klausimas keliauja nuo artimiausio tėvo prie kito">
+      <p className="lead">Visa šeima vienoje programėlėje: pirkiniai, darbai ir kas paims vaikus.</p>
+      <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label="Visa šeima viename rate">
         <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
         <circle cx="40" cy="45" r="26" fill="#ffb020" />
         <text x="40" y="52" textAnchor="middle" fontWeight="800" fontSize="20" fill="#14213d">?</text>
@@ -39,7 +39,7 @@ export function Welcome({ onReady, initialCode }: { onReady: (familyId: string) 
 
       <div className="panel">
         <p style={{ marginTop: 0 }}>
-          Jei vaiko paėmimo niekas neprisiėmė likus valandai, PickUpas pats paklausia arčiausiai esančio suaugusiojo. Atsisako — klausia kito.
+          Homeloop ne tik saugo sąrašus, bet ir pats organizuoja: jei vaiko paėmimo niekas neprisiėmė, paklausia arčiausiai esančio suaugusiojo, o neprisiimtus darbus teisingai paskirsto.
         </p>
         <button
           className="btn wide"

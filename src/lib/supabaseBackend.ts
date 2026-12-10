@@ -2,8 +2,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Backend, Snapshot } from './backend'
 import type { Family, Member } from './types'
 
-const FAMILY_KEY = 'pickupas-family'
-const TABLES = ['families', 'members', 'pickups', 'items', 'activity'] as const
+const FAMILY_KEY = 'homeloop-family'
+const TABLES = ['families', 'members', 'pickups', 'items', 'activity', 'chores'] as const
 
 /**
  * Real sync between phones. Each phone signs in anonymously; row-level security
@@ -53,12 +53,13 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       localStorage.removeItem(FAMILY_KEY)
     },
     async load(fid): Promise<Snapshot> {
-      const [family, members, pickups, items, activity] = await Promise.all([
+      const [family, members, pickups, items, activity, chores] = await Promise.all([
         sb.from('families').select('*').eq('id', fid).single(),
         sb.from('members').select('*').eq('family_id', fid),
         sb.from('pickups').select('*').eq('family_id', fid),
         sb.from('items').select('*').eq('family_id', fid),
         sb.from('activity').select('*').eq('family_id', fid).order('created_at', { ascending: false }).limit(50),
+        sb.from('chores').select('*').eq('family_id', fid),
       ])
       return {
         family: check(family),
@@ -66,6 +67,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
         pickups: check(pickups),
         items: check(items),
         activity: check(activity).reverse(),
+        chores: check(chores),
       }
     },
     subscribe(fid, onChange) {
@@ -106,6 +108,18 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteItems(ids) {
       if (ids.length) check(await sb.from('items').delete().in('id', ids))
+    },
+    async addChore(fid, c) {
+      check(await sb.from('chores').insert({ ...c, family_id: fid }))
+    },
+    async updateChore(id, patch) {
+      check(await sb.from('chores').update(patch).eq('id', id))
+    },
+    async deleteChore(id) {
+      check(await sb.from('chores').delete().eq('id', id))
+    },
+    async addPoints(memberId, points) {
+      check(await sb.rpc('add_points', { p_member: memberId, p_points: points }))
     },
     async log(fid, kind, text) {
       check(await sb.from('activity').insert({ family_id: fid, kind, text }))

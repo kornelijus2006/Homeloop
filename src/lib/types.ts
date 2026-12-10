@@ -19,6 +19,8 @@ export interface Member {
   lng: number | null
   loc_label: string | null
   loc_at: string | null
+  /** Points earned for finished chores. */
+  points: number
 }
 
 export type PickupStatus = 'open' | 'asking' | 'claimed' | 'done' | 'nobody'
@@ -54,5 +56,19 @@ export interface Activity {
   family_id: string
   text: string
   kind: 'info' | 'ask' | 'claim' | 'alert' | 'list'
+  created_at: string
+}
+
+export type Repeat = 'none' | 'daily' | 'weekly'
+
+export interface Chore {
+  id: string
+  family_id: string
+  title: string
+  assignee: string | null
+  points: number
+  repeat: Repeat
+  done_by: string | null
+  done_at: string | null
   created_at: string
 }

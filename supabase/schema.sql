@@ -28,8 +28,11 @@ create table if not exists members (
   lat double precision,
   lng double precision,
   loc_label text,
-  loc_at timestamptz
+  loc_at timestamptz,
+  points integer not null default 0
 );
+
+alter table members add column if not exists points integer not null default 0;
 
 create table if not exists pickups (
   id uuid primary key default gen_random_uuid(),
@@ -57,6 +60,18 @@ create table if not exists items (
   created_at timestamptz not null default now()
 );
 
+create table if not exists chores (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  title text not null,
+  assignee uuid references members on delete set null,
+  points integer not null default 5,
+  repeat text not null default 'none' check (repeat in ('none', 'daily', 'weekly')),
+  done_by uuid references members on delete set null,
+  done_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists activity (
   id uuid primary key default gen_random_uuid(),
   family_id uuid not null references families on delete cascade,
@@ -78,6 +93,7 @@ alter table members enable row level security;
 alter table pickups enable row level security;
 alter table items enable row level security;
 alter table activity enable row level security;
+alter table chores enable row level security;
 
 drop policy if exists fam_read on families;
 create policy fam_read on families for select using (is_member(id));
@@ -90,7 +106,7 @@ create policy own_memberships on memberships for select using (user_id = auth.ui
 do $$
 declare t text;
 begin
-  foreach t in array array['members', 'pickups', 'items', 'activity'] loop
+  foreach t in array array['members', 'pickups', 'items', 'activity', 'chores'] loop
     execute format('drop policy if exists family_rows on %I', t);
     execute format(
       'create policy family_rows on %I for all using (is_member(family_id)) with check (is_member(family_id))', t);
@@ -122,7 +138,14 @@ begin
   return f;
 end $$;
 
-grant execute on function create_family(text), join_family(text) to authenticated;
+-- Points are added on the server so two phones can't overwrite each other's total.
+create or replace function add_points(p_member uuid, p_points integer) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  update members set points = points + p_points where id = p_member;
+end $$;
+
+grant execute on function create_family(text), join_family(text), add_points(uuid, integer) to authenticated;
 
 -- ---------- Live updates to every phone ----------
 
@@ -131,11 +154,12 @@ alter table members replica identity full;
 alter table pickups replica identity full;
 alter table items replica identity full;
 alter table activity replica identity full;
+alter table chores replica identity full;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['families', 'members', 'pickups', 'items', 'activity'] loop
+  foreach t in array array['families', 'members', 'pickups', 'items', 'activity', 'chores'] loop
     if not exists (
       select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t
     ) then

@@ -41,6 +41,12 @@ export async function seedSampleFamily(backend: Backend, familyId: string, now: 
     status: 'claimed',
     claimed_by: by('Senelė').id,
   })
+  await backend.addChore(familyId, { title: 'Išnešti šiukšles', points: 5, repeat: 'daily', assignee: by('Lukas').id })
+  await backend.addChore(familyId, { title: 'Susitvarkyti kambarį', points: 10, repeat: 'weekly', assignee: by('Gabija').id })
+  await backend.addChore(familyId, { title: 'Išplauti indus', points: 5, repeat: 'daily' })
+  await backend.addChore(familyId, { title: 'Išsiurbti svetainę', points: 10, repeat: 'weekly' })
+  await backend.addChore(familyId, { title: 'Palaistyti gėles', points: 5, repeat: 'weekly' })
+  await backend.addChore(familyId, { title: 'Sumokėti už internetą', points: 5, repeat: 'none', assignee: by('Tėtis').id })
   for (const name of ['Pienas', 'Duona', 'Obuoliai']) {
     await backend.addItem(familyId, name, by('Mama').id)
   }

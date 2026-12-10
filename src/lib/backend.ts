@@ -1,4 +1,4 @@
-import type { Activity, Family, Item, Member, Pickup } from './types'
+import type { Activity, Chore, Family, Item, Member, Pickup } from './types'
 
 export interface Snapshot {
   family: Family
@@ -6,12 +6,15 @@ export interface Snapshot {
   pickups: Pickup[]
   items: Item[]
   activity: Activity[]
+  chores: Chore[]
 }
 
 export type NewMember = Pick<Member, 'name' | 'role' | 'color'> &
   Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at'>>
 export type NewPickup = Pick<Pickup, 'child_id' | 'place_name' | 'place_lat' | 'place_lng' | 'pickup_at'> &
   Partial<Pick<Pickup, 'status' | 'claimed_by'>>
+
+export type NewChore = Pick<Chore, 'title' | 'points' | 'repeat'> & Partial<Pick<Chore, 'assignee'>>
 
 /** Everything the app needs from storage. Two implementations: Supabase (real sync) and local (one browser). */
 export interface Backend {
@@ -36,6 +39,12 @@ export interface Backend {
   addItem(familyId: string, name: string, addedBy: string | null): Promise<void>
   updateItem(id: string, patch: Partial<Item>): Promise<void>
   deleteItems(ids: string[]): Promise<void>
+
+  addChore(familyId: string, c: NewChore): Promise<void>
+  updateChore(id: string, patch: Partial<Chore>): Promise<void>
+  deleteChore(id: string): Promise<void>
+  /** Adds points to a member (atomic on the server). */
+  addPoints(memberId: string, points: number): Promise<void>
 
   log(familyId: string, kind: Activity['kind'], text: string): Promise<void>
   setClockOffset(familyId: string, minutes: number): Promise<void>

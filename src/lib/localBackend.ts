@@ -1,5 +1,5 @@
-import type { Backend, NewMember, NewPickup, Snapshot } from './backend'
-import type { Activity, Family, Item, Member, Pickup } from './types'
+import type { Backend, NewChore, NewMember, NewPickup, Snapshot } from './backend'
+import type { Activity, Chore, Family, Item, Member, Pickup } from './types'
 
 /**
  * Stores everything in this browser and syncs between its tabs.
@@ -11,11 +11,12 @@ interface Db {
   pickups: Pickup[]
   items: Item[]
   activity: Activity[]
+  chores: Chore[]
 }
 
-const KEY = 'pickupas-local-db'
-const FAMILY_KEY = 'pickupas-local-family'
-const empty = (): Db => ({ families: [], members: [], pickups: [], items: [], activity: [] })
+const KEY = 'homeloop-local-db'
+const FAMILY_KEY = 'homeloop-local-family'
+const empty = (): Db => ({ families: [], members: [], pickups: [], items: [], activity: [], chores: [] })
 
 function read(): Db {
   try {
@@ -25,7 +26,7 @@ function read(): Db {
   }
 }
 
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('pickupas') : null
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('homeloop') : null
 const listeners = new Set<() => void>()
 channel?.addEventListener('message', () => listeners.forEach((l) => l()))
 
@@ -73,6 +74,7 @@ export const localBackend: Backend = {
       pickups: mine(db.pickups),
       items: mine(db.items),
       activity: mine(db.activity),
+      chores: mine(db.chores),
     }
   },
   subscribe(_fid, onChange) {
@@ -81,7 +83,7 @@ export const localBackend: Backend = {
   },
   async addMembers(fid, members: NewMember[]) {
     const rows: Member[] = members.map((m) => ({
-      lat: null, lng: null, loc_label: null, loc_at: null, ...m, id: id(), family_id: fid,
+      lat: null, lng: null, loc_label: null, loc_at: null, points: 0, ...m, id: id(), family_id: fid,
     }))
     write((db) => db.members.push(...rows))
     return rows
@@ -126,6 +128,28 @@ export const localBackend: Backend = {
   },
   async deleteItems(ids) {
     write((db) => (db.items = db.items.filter((i) => !ids.includes(i.id))))
+  },
+  async addChore(fid, c: NewChore) {
+    write((db) =>
+      db.chores.push({
+        assignee: null, ...c, id: id(), family_id: fid, done_by: null, done_at: null, created_at: nowIso(),
+      }),
+    )
+  },
+  async updateChore(cid, patch) {
+    write((db) => {
+      const c = db.chores.find((x) => x.id === cid)
+      if (c) Object.assign(c, patch)
+    })
+  },
+  async deleteChore(cid) {
+    write((db) => (db.chores = db.chores.filter((c) => c.id !== cid)))
+  },
+  async addPoints(mid, points) {
+    write((db) => {
+      const m = db.members.find((x) => x.id === mid)
+      if (m) m.points = (m.points ?? 0) + points
+    })
   },
   async log(fid, kind, text) {
     write((db) => db.activity.push({ id: id(), family_id: fid, kind, text, created_at: nowIso() }))

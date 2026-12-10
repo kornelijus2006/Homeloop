@@ -47,9 +47,9 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
   }
 
   async function share() {
-    const text = `Prisijunk prie mūsų šeimos PickUpe. Kodas: ${snap.family.code}`
+    const text = `Prisijunk prie mūsų šeimos Homeloop programėlėje. Kodas: ${snap.family.code}`
     try {
-      if (navigator.share) await navigator.share({ title: 'PickUpas', text, url: link })
+      if (navigator.share) await navigator.share({ title: 'Homeloop', text, url: link })
       else {
         await navigator.clipboard.writeText(`${text}\n${link}`)
         setMsg('Nuoroda nukopijuota.')
@@ -108,7 +108,7 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
         )
       })}
       <p className="muted small">
-        Vaikų vieta nesekama. Suaugusiųjų vieta naudojama tik tam, kad PickUpas žinotų, ko klausti pirmiausia. Ją mato tik
+        Vaikų vieta nesekama. Suaugusiųjų vieta naudojama tik tam, kad Homeloop žinotų, ko klausti pirmiausia. Ją mato tik
         jūsų šeima.
       </p>
 

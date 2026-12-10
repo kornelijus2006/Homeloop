@@ -1,8 +1,8 @@
-# PickUpas
+# Homeloop
 
-**Kas šiandien paims vaikus?** PickUpas yra šeimos programėlė, kuri pati suorganizuoja vaikų paėmimą iš mokyklos, būrelių ir treniruočių.
+**Kas šiandien paims vaikus?** Homeloop yra šeimos programėlė, kuri pati suorganizuoja vaikų paėmimą iš mokyklos, būrelių ir treniruočių.
 
-Jei paėmimo niekas neprisiėmė likus valandai, PickUpas pats klausia arčiausiai esančio suaugusiojo. Jei tas atsako „Negaliu“ arba neatsako per 10 min., klausia kito pagal atstumą. Jei niekas negali, visi suaugę gauna aliarmą. Šalia yra bendras pirkinių sąrašas.
+Jei paėmimo niekas neprisiėmė likus valandai, Homeloop pats klausia arčiausiai esančio suaugusiojo. Jei tas atsako „Negaliu“ arba neatsako per 10 min., klausia kito pagal atstumą. Jei niekas negali, visi suaugę gauna aliarmą. Šalia yra bendras pirkinių sąrašas.
 
 Sukurta IT109 perlaikymui (Unfair Weekend taisyklės), 2026-12-10 – 2026-12-15.
 
