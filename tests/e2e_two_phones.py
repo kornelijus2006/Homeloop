@@ -50,8 +50,8 @@ with sync_playwright() as p:
     # Phone A: create the family and be Mama
     mama.goto(BASE)
     shot(mama, "01-welcome")
-    mama.get_by_role("button", name="Sukurti šeimą su pavyzdžiu").click()
-    expect(mama.get_by_role("heading", name="Kas tu?")).to_be_visible()
+    mama.get_by_role("button", name="Išbandyti su pavyzdine šeima").click()
+    expect(mama.get_by_role("heading", name=re.compile("Sveiki atvykę"))).to_be_visible()
     shot(mama, "02-who")
     mama.get_by_role("button", name="Mama").click()
     expect(mama.get_by_role("heading", name="Labas, Mama")).to_be_visible()

@@ -193,6 +193,17 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
   const [time, setTime] = useState(hhmm(inTwoHours.getTime()))
   const [tomorrow, setTomorrow] = useState(false)
 
+  if (kids.length === 0) {
+    return (
+      <div className="panel">
+        <p style={{ marginTop: 0 }}>Pirmiausia pridėk vaiką skiltyje „Šeima“ (paspausk savo vardą viršuje).</p>
+        <button className="btn quiet wide" onClick={onDone}>
+          Gerai
+        </button>
+      </div>
+    )
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (!place) return setError('Pasirink vietą iš pasiūlymų sąrašo.')

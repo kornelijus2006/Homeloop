@@ -110,8 +110,13 @@ export default function App() {
     return (
       <Welcome
         initialCode={params.get('kodas') ?? ''}
-        onReady={(fid) => {
+        onReady={(fid, memberId) => {
           history.replaceState(null, '', location.pathname + (params.has('local') ? '?local' : ''))
+          if (memberId) {
+            sessionStorage.setItem(meKey(fid), memberId)
+            localStorage.setItem(meKey(fid), memberId)
+            setMeId(memberId)
+          }
           setFamilyId(fid)
         }}
       />
@@ -125,6 +130,11 @@ export default function App() {
     return (
       <WhoAmI
         familyId={familyId}
+        familyName={snap.family.name}
+        onLeave={async () => {
+          await backend.leaveFamily()
+          setFamilyId(null)
+        }}
         members={snap.members}
         onPick={(id) => {
           sessionStorage.setItem(meKey(familyId), id)

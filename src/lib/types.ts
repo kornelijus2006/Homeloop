@@ -23,6 +23,8 @@ export interface Member {
   accuracy: number | null
   /** Points earned for finished chores. */
   points: number
+  /** The signed-in device that is this person; null for someone added by others (e.g. a small child without a phone). */
+  user_id: string | null
 }
 
 export type PickupStatus = 'open' | 'asking' | 'claimed' | 'done' | 'nobody'

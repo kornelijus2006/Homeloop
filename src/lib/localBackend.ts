@@ -67,6 +67,12 @@ export const localBackend: Backend = {
     localStorage.setItem(FAMILY_KEY, family.id)
     return family
   },
+  async deviceUserId() {
+    // Each tab acts as its own device here, so one browser can play several family members in tests.
+    let u = sessionStorage.getItem('homeloop-local-device')
+    if (!u) sessionStorage.setItem('homeloop-local-device', (u = id()))
+    return u
+  },
   async leaveFamily() {
     localStorage.removeItem(FAMILY_KEY)
   },
@@ -92,7 +98,7 @@ export const localBackend: Backend = {
   },
   async addMembers(fid, members: NewMember[]) {
     const rows: Member[] = members.map((m) => ({
-      lat: null, lng: null, loc_label: null, loc_at: null, accuracy: null, points: 0, ...m, id: id(), family_id: fid,
+      lat: null, lng: null, loc_label: null, loc_at: null, accuracy: null, points: 0, user_id: null, ...m, id: id(), family_id: fid,
     }))
     await write((db) => db.members.push(...rows))
     return rows

@@ -44,7 +44,7 @@ with sync_playwright() as p:
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(BASE)
-    pg.get_by_role("button", name="Sukurti šeimą su pavyzdžiu").click()
+    pg.get_by_role("button", name="Išbandyti su pavyzdine šeima").click()
     pg.get_by_role("button", name="Mama").click()
     pg.get_by_role("navigation").get_by_role("button", name="Šiandien").click()
     pg.get_by_role("button", name=re.compile("^Kas paims")).click()

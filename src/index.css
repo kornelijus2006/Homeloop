@@ -392,3 +392,19 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .suggest button { width: 100%; text-align: left; border: 0; background: none; padding: 10px; border-radius: 8px; font-weight: 500; font-size: 15px; }
 .suggest button:hover, .suggest [aria-selected='true'] button { background: var(--paper); }
 .place-input .hint { margin: 6px 2px 0; font-weight: 500; }
+
+/* ---------- Onboarding ---------- */
+.back { align-self: flex-start; border: 0; background: none; font-weight: 700; color: var(--ink-2); padding: 8px 0; min-height: 44px; }
+.link-btn { border: 0; background: none; color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 10px; min-height: 44px; }
+.role-pick { border: 0; padding: 0; margin: 0 0 16px; }
+.role-pick legend { padding: 0; margin-bottom: 6px; }
+.choice {
+  border: 2px solid var(--line); background: var(--card); border-radius: var(--r-md);
+  padding: 12px; display: flex; flex-direction: column; gap: 2px; text-align: left; min-height: 64px;
+}
+.choice small { color: var(--ink-2); font-size: 12px; }
+.choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.code-input { font-size: 28px !important; font-weight: 800 !important; letter-spacing: .2em; text-align: center; font-variant-numeric: tabular-nums; }
+.welcome form, .welcome > .field { display: contents; }
+.invite { border-color: var(--asking); background: var(--asking-bg); }
+.invite .code { background: #fff; margin: 6px 0 10px; }

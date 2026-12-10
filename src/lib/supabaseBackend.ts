@@ -49,6 +49,12 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       localStorage.setItem(FAMILY_KEY, family.id)
       return family
     },
+    async deviceUserId() {
+      await ensureSession()
+      const { data } = await sb.auth.getUser()
+      if (!data.user) throw new Error('Nepavyko prisijungti.')
+      return data.user.id
+    },
     async leaveFamily() {
       localStorage.removeItem(FAMILY_KEY)
     },

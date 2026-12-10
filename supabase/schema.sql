@@ -34,6 +34,7 @@ create table if not exists members (
 
 alter table members add column if not exists points integer not null default 0;
 alter table members add column if not exists accuracy double precision;
+alter table members add column if not exists user_id uuid references auth.users on delete set null;
 
 create table if not exists pickups (
   id uuid primary key default gen_random_uuid(),

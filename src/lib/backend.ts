@@ -12,7 +12,7 @@ export interface Snapshot {
 }
 
 export type NewMember = Pick<Member, 'name' | 'role' | 'color'> &
-  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at' | 'accuracy'>>
+  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at' | 'accuracy' | 'user_id'>>
 export type NewPickup = Pick<Pickup, 'child_id' | 'place_name' | 'place_lat' | 'place_lng' | 'pickup_at'> &
   Partial<Pick<Pickup, 'status' | 'claimed_by'>>
 
@@ -28,6 +28,8 @@ export interface Backend {
   createFamily(name: string): Promise<Family>
   joinFamily(code: string): Promise<Family>
   leaveFamily(): Promise<void>
+  /** Id of this device's anonymous sign-in, used to link it to a family member. */
+  deviceUserId(): Promise<string>
   load(familyId: string): Promise<Snapshot>
   /** Calls back whenever anything in the family changes, on this phone or another. */
   subscribe(familyId: string, onChange: () => void): () => void

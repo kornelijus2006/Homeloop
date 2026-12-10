@@ -1,19 +1,33 @@
 import { useState } from 'react'
 import { backend } from './lib/config'
 import { seedSampleFamily } from './lib/seed'
-import type { Member } from './lib/types'
+import type { Member, Role } from './lib/types'
 import { Avatar } from './ui'
 
-export function Welcome({ onReady, initialCode }: { onReady: (familyId: string) => void; initialCode: string }) {
-  const [code, setCode] = useState(initialCode)
+export const COLORS = ['#e4572e', '#2f5fd0', '#7a4fb8', '#d63c78', '#12907c', '#d98a00', '#3d7a2a', '#a1503a']
+
+type Mode = 'home' | 'create' | 'join'
+
+interface WelcomeProps {
+  /** Family id and, when this device already became a member, that member's id. */
+  onReady: (familyId: string, memberId?: string) => void
+  initialCode: string
+}
+
+export function Welcome({ onReady, initialCode }: WelcomeProps) {
+  const [mode, setMode] = useState<Mode>(initialCode ? 'join' : 'home')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [familyName, setFamilyName] = useState('')
+  const [myName, setMyName] = useState('')
+  const [role, setRole] = useState<Role>('parent')
+  const [code, setCode] = useState(initialCode)
 
-  async function run(fn: () => Promise<string>) {
+  async function run(fn: () => Promise<void>) {
     setBusy(true)
     setError(null)
     try {
-      onReady(await fn())
+      await fn()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -21,12 +35,86 @@ export function Welcome({ onReady, initialCode }: { onReady: (familyId: string) 
     }
   }
 
+  if (mode === 'create') {
+    return (
+      <form
+        className="welcome"
+        onSubmit={(e) => {
+          e.preventDefault()
+          run(async () => {
+            const f = await backend.createFamily(familyName.trim() || 'Mūsų šeima')
+            const uid = await backend.deviceUserId()
+            const [me] = await backend.addMembers(f.id, [{ name: myName.trim(), role, color: COLORS[0], user_id: uid }])
+            await backend.log(f.id, 'info', `${me.name} sukūrė šeimą. Pakvieskite kitus su kodu ${f.code}.`)
+            onReady(f.id, me.id)
+          })
+        }}
+      >
+        <button type="button" className="back" onClick={() => setMode('home')}>
+          ‹ Atgal
+        </button>
+        <h2 className="screen">Nauja šeima</h2>
+        <label className="field">
+          Šeimos pavadinimas
+          <input value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder="pvz. Sinkevičių šeima" maxLength={40} />
+        </label>
+        <label className="field">
+          Tavo vardas
+          <input value={myName} onChange={(e) => setMyName(e.target.value)} placeholder="pvz. Tėtis arba Rustė" required maxLength={24} autoComplete="given-name" />
+        </label>
+        <RolePick role={role} setRole={setRole} />
+        <button className="btn wide" disabled={busy || !myName.trim()}>
+          Sukurti šeimą
+        </button>
+        <p className="muted small">Tada gausi šeimos kodą, kurį galėsi nusiųsti kitiems.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+      </form>
+    )
+  }
+
+  if (mode === 'join') {
+    return (
+      <form
+        className="welcome"
+        onSubmit={(e) => {
+          e.preventDefault()
+          run(async () => onReady((await backend.joinFamily(code)).id))
+        }}
+      >
+        <button type="button" className="back" onClick={() => setMode('home')}>
+          ‹ Atgal
+        </button>
+        <h2 className="screen">Prisijungti prie šeimos</h2>
+        <label className="field">
+          Šeimos kodas
+          <input
+            className="code-input"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="7F3A9C"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={6}
+            autoFocus
+          />
+        </label>
+        <p className="muted small" style={{ marginTop: -4 }}>
+          Kodą rasi šeimos nario Homeloop programėlėje, skiltyje „Šeima“.
+        </p>
+        <button className="btn wide" disabled={busy || code.trim().length < 6}>
+          Toliau
+        </button>
+        {error && <p className="error" role="alert">{error}</p>}
+      </form>
+    )
+  }
+
   return (
     <div className="welcome">
       <h1>
         Home<span>loop</span>
       </h1>
-      <p className="lead">Visa šeima vienoje programėlėje: pirkiniai, darbai ir kas paims vaikus.</p>
+      <p className="lead">Visa šeima vienoje programėlėje: kalendorius, pirkiniai, darbai ir kas paims vaikus.</p>
       <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label="Visa šeima viename rate">
         <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
         <circle cx="40" cy="45" r="26" fill="#ffb020" />
@@ -36,65 +124,125 @@ export function Welcome({ onReady, initialCode }: { onReady: (familyId: string) 
         <circle cx="280" cy="45" r="20" fill="#138a7e" />
         <path d="m271 45 6 6 11-12" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-
-      <div className="panel">
-        <p style={{ marginTop: 0 }}>
-          Homeloop ne tik saugo sąrašus, bet ir pats organizuoja: jei vaiko paėmimo niekas neprisiėmė, paklausia arčiausiai esančio suaugusiojo, o neprisiimtus darbus teisingai paskirsto.
-        </p>
-        <button
-          className="btn wide"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              const f = await backend.createFamily('Mūsų šeima')
-              await seedSampleFamily(backend, f.id, Date.now())
-              return f.id
-            })
-          }
-        >
-          Sukurti šeimą su pavyzdžiu
-        </button>
-      </div>
-
-      <form
-        className="panel"
-        onSubmit={(e) => {
-          e.preventDefault()
-          run(async () => (await backend.joinFamily(code)).id)
-        }}
+      <p style={{ margin: '0 0 8px' }}>
+        Homeloop ne tik saugo sąrašus, bet ir pats organizuoja: jei vaiko paėmimo niekas neprisiėmė, paklausia arčiausiai
+        esančio suaugusiojo, o neprisiimtus darbus teisingai paskirsto.
+      </p>
+      <button className="btn wide" onClick={() => setMode('create')}>
+        Sukurti šeimą
+      </button>
+      <button className="btn quiet wide" onClick={() => setMode('join')}>
+        Turiu šeimos kodą
+      </button>
+      <button
+        className="link-btn"
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            const f = await backend.createFamily('Pavyzdinė šeima')
+            await seedSampleFamily(backend, f.id, Date.now())
+            onReady(f.id)
+          })
+        }
       >
-        <label className="field">
-          Turite šeimos kodą?
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="pvz. 7F3A9C"
-            autoCapitalize="characters"
-            autoComplete="off"
-            maxLength={6}
-          />
-        </label>
-        <button className="btn quiet wide" disabled={busy || code.trim().length < 4}>
-          Prisijungti prie šeimos
-        </button>
-      </form>
+        Išbandyti su pavyzdine šeima
+      </button>
       {error && <p className="error" role="alert">{error}</p>}
-      {backend.kind === 'local' && (
-        <p className="muted small">Bandomasis režimas: duomenys saugomi tik šioje naršyklėje.</p>
-      )}
+      {backend.kind === 'local' && <p className="muted small">Bandomasis režimas: duomenys saugomi tik šioje naršyklėje.</p>}
     </div>
   )
 }
 
-export function WhoAmI({ members, onPick, familyId }: { members: Member[]; onPick: (id: string) => void; familyId: string }) {
+function RolePick({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
+  return (
+    <fieldset className="field role-pick">
+      <legend>Kas tu šeimoje?</legend>
+      <div className="row">
+        <button type="button" className={'choice' + (role === 'parent' ? ' on' : '')} aria-pressed={role === 'parent'} onClick={() => setRole('parent')}>
+          <b>Suaugęs</b>
+          <small>gali paimti vaikus</small>
+        </button>
+        <button type="button" className={'choice' + (role === 'child' ? ' on' : '')} aria-pressed={role === 'child'} onClick={() => setRole('child')}>
+          <b>Vaikas</b>
+          <small>mato, kas jį paims</small>
+        </button>
+      </div>
+    </fieldset>
+  )
+}
+
+interface WhoProps {
+  members: Member[]
+  familyId: string
+  familyName: string
+  onPick: (id: string) => void
+  onLeave: () => void
+}
+
+/** After joining with a code: pick yourself if someone already added you, or add yourself. */
+export function WhoAmI({ members, familyId, familyName, onPick, onLeave }: WhoProps) {
   const [busy, setBusy] = useState(false)
-  if (members.length === 0) {
-    return (
-      <div className="welcome">
-        <h2 className="screen">Šeima dar tuščia</h2>
-        <p className="muted">Pridėk pavyzdinę šeimą, kad galėtum išbandyti, arba prisijunk prie kitos šeimos.</p>
+  const [name, setName] = useState('')
+  const [role, setRole] = useState<Role>('parent')
+  const [adding, setAdding] = useState(false)
+  // Only people no other phone has taken yet (in the one-browser test mode, anyone).
+  const free = members.filter((m) => !m.user_id || backend.kind === 'local')
+
+  async function claim(m: Member) {
+    setBusy(true)
+    await backend.updateMember(m.id, { user_id: await backend.deviceUserId() })
+    onPick(m.id)
+  }
+
+  return (
+    <div className="welcome">
+      <h2 className="screen">Sveiki atvykę į „{familyName}“</h2>
+      {free.length > 0 && !adding && (
+        <>
+          <p className="muted" style={{ marginTop: -8 }}>
+            Jei tave jau pridėjo kitas šeimos narys, pasirink save.
+          </p>
+          <div className="pick-grid">
+            {free.map((m) => (
+              <button key={m.id} onClick={() => claim(m)} disabled={busy}>
+                <Avatar m={m} size="lg" />
+                {m.name}
+                <small>{m.role === 'parent' ? 'suaugęs' : 'vaikas'}</small>
+              </button>
+            ))}
+          </div>
+          <button className="btn quiet wide" style={{ marginTop: 14 }} onClick={() => setAdding(true)}>
+            Manęs sąraše nėra
+          </button>
+        </>
+      )}
+      {(free.length === 0 || adding) && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!name.trim()) return
+            setBusy(true)
+            const uid = await backend.deviceUserId()
+            const [me] = await backend.addMembers(familyId, [
+              { name: name.trim(), role, color: COLORS[members.length % COLORS.length], user_id: uid },
+            ])
+            await backend.log(familyId, 'info', `${me.name} prisijungė prie šeimos.`)
+            onPick(me.id)
+          }}
+        >
+          <label className="field">
+            Tavo vardas
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="pvz. Mama arba Gabija" required maxLength={24} autoFocus />
+          </label>
+          <RolePick role={role} setRole={setRole} />
+          <button className="btn wide" disabled={busy || !name.trim()}>
+            Prisijungti
+          </button>
+        </form>
+      )}
+      {members.length === 0 && (
         <button
-          className="btn wide"
+          className="link-btn"
           disabled={busy}
           onClick={async () => {
             setBusy(true)
@@ -102,45 +250,12 @@ export function WhoAmI({ members, onPick, familyId }: { members: Member[]; onPic
             setBusy(false)
           }}
         >
-          Pridėti pavyzdinę šeimą
+          Užpildyti pavyzdine šeima
         </button>
-        <button
-          className="btn quiet wide"
-          onClick={async () => {
-            await backend.leaveFamily()
-            location.reload()
-          }}
-        >
-          Prisijungti prie kitos šeimos
-        </button>
-      </div>
-    )
-  }
-  const adults = members.filter((m) => m.role === 'parent')
-  const kids = members.filter((m) => m.role === 'child')
-  return (
-    <div className="welcome">
-      <h2 className="screen">Kas tu?</h2>
-      <p className="muted" style={{ marginTop: -8 }}>Pasirink save. Kiekvienas telefonas yra vieno šeimos nario.</p>
-      <h3 className="group">Suaugę</h3>
-      <div className="pick-grid">
-        {adults.map((m) => (
-          <button key={m.id} onClick={() => onPick(m.id)}>
-            <Avatar m={m} size="lg" />
-            {m.name}
-          </button>
-        ))}
-      </div>
-      <h3 className="group">Vaikai</h3>
-      <div className="pick-grid">
-        {kids.map((m) => (
-          <button key={m.id} onClick={() => onPick(m.id)}>
-            <Avatar m={m} size="lg" />
-            {m.name}
-            <small>mato, kas paims</small>
-          </button>
-        ))}
-      </div>
+      )}
+      <button className="link-btn" onClick={onLeave}>
+        Tai ne mano šeima
+      </button>
     </div>
   )
 }
