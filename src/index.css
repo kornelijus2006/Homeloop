@@ -323,7 +323,8 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
   position: relative; border-radius: 24px; overflow: hidden;
   box-shadow: 0 1px 0 var(--line), 0 14px 30px -18px rgba(20,33,61,.45);
 }
-.map { height: 58dvh; min-height: 320px; background: #eef1ec; z-index: 0; }
+.map { height: 58dvh; min-height: 320px; background: #f2efe9; z-index: 0; }
+.map .leaflet-gl-layer { z-index: 1; }
 .map-card .leaflet-control-attribution {
   background: rgba(255,255,255,.75); border-radius: 8px 0 0 0; font: 500 10px Onest, system-ui, sans-serif; color: var(--ink-2);
 }
@@ -365,8 +366,8 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
   box-shadow: 0 0 0 0 rgba(255,176,32,.6); animation: live-me 2.2s infinite;
 }
 @keyframes live-me { 70% { box-shadow: 0 0 0 16px rgba(255,176,32,0); } 100% { box-shadow: 0 0 0 0 rgba(255,176,32,0); } }
-.pin.stale { opacity: .55; }
-.pin.stale .pin-face { filter: grayscale(.6); }
+.pin.stale .pin-face { box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 4px 10px -4px rgba(20,33,61,.4); }
+.pin-name i { font-style: normal; font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { .loc-status.on .dot, .pin.me .pin-face::after { animation: none; } }
 
 .who-where { list-style: none; padding: 0; margin: 14px 0 12px; display: grid; gap: 6px; }
@@ -377,7 +378,6 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .who-where .name { flex: 1; }
 .who-where small { display: block; color: var(--ink-2); font-size: 12px; }
 .who-where .dist { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 15px; }
-.who-where button.stale .av { filter: grayscale(.6); opacity: .7; }
 .who-where button:disabled { opacity: .6; cursor: default; }
 .tabs button { font-size: 10.5px; }
 

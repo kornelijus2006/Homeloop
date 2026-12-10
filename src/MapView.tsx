@@ -1,5 +1,7 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet'
 import { useEffect, useRef } from 'react'
 import type { Snapshot } from './lib/backend'
 import { distanceKm } from './lib/escalation'
@@ -15,8 +17,8 @@ interface Props {
 }
 
 const VILNIUS: L.LatLngTuple = [54.6872, 25.2797]
-/** Minutes after which a position is shown as old (faded). */
-const STALE_MIN = 15
+/** Minutes after which a position is marked as old. */
+const STALE_MIN = 30
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
@@ -26,10 +28,19 @@ function pinIcon(m: Member, isMe: boolean, stale: boolean) {
     html:
       `<span class="pin${isMe ? ' me' : ''}${stale ? ' stale' : ''}" style="--c:${m.color}">` +
       `<span class="pin-face">${esc(m.name.slice(0, 1))}</span>` +
-      `<span class="pin-name">${esc(isMe ? 'Tu' : m.name)}</span></span>`,
+      `<span class="pin-name">${esc(isMe ? 'Tu' : m.name)}${stale ? ' <i>⏱</i>' : ''}</span></span>`,
     iconSize: [56, 64],
     iconAnchor: [28, 30],
   })
+}
+
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas')
+    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
 }
 
 const isStale = (m: Member) => !m.loc_at || Date.now() - Date.parse(m.loc_at) > STALE_MIN * 60_000
@@ -45,13 +56,18 @@ export function MapView({ snap, me, locState }: Props) {
   useEffect(() => {
     if (!box.current || map.current) return
     map.current = L.map(box.current, { zoomControl: false, attributionControl: false }).setView(VILNIUS, 12)
-    // CARTO "Voyager": a clean, modern street map built on OpenStreetMap data. Free for light use, no key.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20,
-      subdomains: 'abcd',
-    }).addTo(map.current)
-    L.control.attribution({ prefix: false, position: 'bottomleft' })
-      .addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>')
+    // OpenFreeMap "Liberty": sharp vector map from OpenStreetMap data. Free, no key, no usage limits.
+    // Vector maps need WebGL; on the rare device without it, fall back to plain OpenStreetMap images.
+    if (hasWebGL()) {
+      maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(map.current)
+    } else {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map.current)
+    }
+    L.control
+      .attribution({ prefix: false, position: 'bottomleft' })
+      .addAttribution(
+        '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      )
       .addTo(map.current)
     return () => {
       map.current?.remove()
@@ -181,8 +197,10 @@ export function MapView({ snap, me, locState }: Props) {
       </ul>
       <p className="muted small">
         Vietą mato tik jūsų šeima. Saugoma tik paskutinė vieta, be istorijos. Vieta atsinaujina, kol Homeloop atidarytas
-        telefone; senesnės nei {STALE_MIN} min. vietos rodomos blyškiai.
+        telefone; senesnės nei {STALE_MIN} min. vietos pažymėtos laikrodžiu.
       </p>
     </>
   )
 }
+
+export default MapView

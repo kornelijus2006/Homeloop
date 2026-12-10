@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { backend } from './lib/config'
 import { applyStep, nextStep, rankParents } from './lib/escalation'
 import { isDone } from './lib/chores'
@@ -12,9 +12,10 @@ import { Welcome, WhoAmI } from './Welcome'
 import { Chores } from './Chores'
 import { Today, type Tab } from './Today'
 import { Calendar } from './Calendar'
-import { MapView } from './MapView'
 import { useLiveLocation } from './lib/useLiveLocation'
 
+// The map library is large, so it loads only when someone opens the map.
+const MapView = lazy(() => import('./MapView'))
 const meKey = (fid: string) => 'homeloop-me-' + fid
 
 export default function App() {
@@ -158,7 +159,11 @@ export default function App() {
         {tab === 'pickups' && <Pickups snap={snap} me={me} now={now} />}
         {tab === 'chores' && <Chores snap={snap} me={me} now={now} />}
         {tab === 'calendar' && <Calendar snap={snap} me={me} now={now} go={setTab} />}
-        {tab === 'map' && <MapView snap={snap} me={me} locState={locState} />}
+        {tab === 'map' && (
+          <Suspense fallback={<div className="empty">Kraunamas žemėlapis…</div>}>
+            <MapView snap={snap} me={me} locState={locState} />
+          </Suspense>
+        )}
         {tab === 'list' && <Shopping snap={snap} me={me} />}
         {tab === 'family' && (
           <Family
