@@ -24,7 +24,9 @@ with sync_playwright() as p:
     tetis.get_by_label("Tavo vardas").fill("Tėtis")
     tetis.get_by_role("button", name="Sukurti šeimą").click()
     expect(tetis.get_by_role("heading", name="Labas, Tėtis")).to_be_visible()
-    code = tetis.locator(".invite .code").inner_text().strip()
+    tetis.get_by_role("button", name=re.compile("Atidaryti šeimą")).click()
+    code = tetis.get_by_label("Šeimos kodas").inner_text().strip()
+    tetis.get_by_role("navigation").get_by_role("button", name="Šiandien").click()
     assert re.fullmatch(r"[0-9A-Z]{6}", code), code
     tetis.screenshot(path="/tmp/homeloop-shots/11-new-family.png")
     print("OK Tėtis created the family, code", code)
@@ -47,12 +49,10 @@ with sync_playwright() as p:
     expect(mama.get_by_role("heading", name="Labas, Mama")).to_be_visible()
     print("OK Mama joined with the code")
 
-    # Both see each other; the invite card is gone
+    # Both see each other
     tetis.get_by_role("button", name=re.compile("Atidaryti šeimą")).click()
     expect(tetis.locator(".member", has_text="Mama")).to_be_visible(timeout=10_000)
-    tetis.get_by_role("navigation").get_by_role("button", name="Šiandien").click()
-    expect(tetis.locator(".invite")).to_have_count(0, timeout=10_000)
-    print("OK Tėtis sees Mama, invite card gone")
+    print("OK Tėtis sees Mama")
 
     assert not errors, errors
     print("ALL GOOD")

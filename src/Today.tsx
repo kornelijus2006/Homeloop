@@ -48,17 +48,6 @@ export function Today({ snap, me, now, go }: Props) {
       <h2 className="screen">Labas, {me.name}</h2>
       <p className="muted" style={{ marginTop: -10 }}>{date.charAt(0).toUpperCase() + date.slice(1)}</p>
 
-      {snap.members.filter((m) => m.user_id || m.id === me.id).length < 2 && (
-        <div className="tile invite">
-          <span className="tile-label">Pakviesk šeimą</span>
-          <span>Nusiųsk šį kodą šeimos nariams. Jie atsidarys Homeloop, spaus „Turiu šeimos kodą“ ir įves jį.</span>
-          <div className="code" aria-label="Šeimos kodas">{snap.family.code}</div>
-          <button className="btn" onClick={() => go('family')}>
-            Siųsti kvietimą
-          </button>
-        </div>
-      )}
-
       <button className={'tile ' + (next?.status ?? '')} onClick={() => go('pickups')}>
         <span className="tile-label">Kas paims</span>
         <b>{pickupText}</b>

@@ -406,5 +406,3 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .code-input { font-size: 28px !important; font-weight: 800 !important; letter-spacing: .2em; text-align: center; font-variant-numeric: tabular-nums; }
 .welcome form, .welcome > .field { display: contents; }
-.invite { border-color: var(--asking); background: var(--asking-bg); }
-.invite .code { background: #fff; margin: 6px 0 10px; }
