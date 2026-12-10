@@ -86,7 +86,36 @@ export function Welcome({ onReady, initialCode }: { onReady: (familyId: string) 
   )
 }
 
-export function WhoAmI({ members, onPick }: { members: Member[]; onPick: (id: string) => void }) {
+export function WhoAmI({ members, onPick, familyId }: { members: Member[]; onPick: (id: string) => void; familyId: string }) {
+  const [busy, setBusy] = useState(false)
+  if (members.length === 0) {
+    return (
+      <div className="welcome">
+        <h2 className="screen">Šeima dar tuščia</h2>
+        <p className="muted">Pridėk pavyzdinę šeimą, kad galėtum išbandyti, arba prisijunk prie kitos šeimos.</p>
+        <button
+          className="btn wide"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            await seedSampleFamily(backend, familyId, Date.now())
+            setBusy(false)
+          }}
+        >
+          Pridėti pavyzdinę šeimą
+        </button>
+        <button
+          className="btn quiet wide"
+          onClick={async () => {
+            await backend.leaveFamily()
+            location.reload()
+          }}
+        >
+          Prisijungti prie kitos šeimos
+        </button>
+      </div>
+    )
+  }
   const adults = members.filter((m) => m.role === 'parent')
   const kids = members.filter((m) => m.role === 'child')
   return (

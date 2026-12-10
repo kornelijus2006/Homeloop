@@ -170,6 +170,12 @@ end $$;
 
 grant execute on function create_family(text), join_family(text), add_points(uuid, integer) to authenticated;
 
+-- New Supabase projects don't give the API roles access to tables made in SQL; row-level security above still decides which rows.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+revoke all on memberships from authenticated;
+grant select on memberships to authenticated;
+
 -- ---------- Live updates to every phone ----------
 
 alter table families replica identity full;

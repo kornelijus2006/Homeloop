@@ -124,6 +124,7 @@ export default function App() {
   if (!me) {
     return (
       <WhoAmI
+        familyId={familyId}
         members={snap.members}
         onPick={(id) => {
           sessionStorage.setItem(meKey(familyId), id)
