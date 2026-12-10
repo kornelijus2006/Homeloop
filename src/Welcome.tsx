@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { takeGoogleError } from './lib/oauth'
 import { backend } from './lib/config'
 import { seedSampleFamily } from './lib/seed'
 import type { Member, Role } from './lib/types'
@@ -22,6 +23,18 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
   const [myName, setMyName] = useState('')
   const [role, setRole] = useState<Role>('parent')
   const [code, setCode] = useState(initialCode)
+  // Signed in with Google, but that account isn't in any family yet.
+  const [googleEmail, setGoogleEmail] = useState<string | null>(null)
+
+  useEffect(() => {
+    const e = takeGoogleError()
+    if (e) setError(e)
+    if (backend.kind !== 'supabase') return
+    backend
+      .account()
+      .then((a) => setGoogleEmail(!a.anonymous && a.email ? a.email : null))
+      .catch(() => {})
+  }, [])
 
   async function run(fn: () => Promise<void>) {
     setBusy(true)
@@ -115,6 +128,28 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
         Home<span>loop</span>
       </h1>
       <p className="lead">Visa šeima vienoje programėlėje: kalendorius, pirkiniai, darbai ir kas paims vaikus.</p>
+      {googleEmail && (
+        <div className="panel google-note" role="status">
+          <p style={{ margin: 0 }}>
+            Prisijungei su Google kaip <b>{googleEmail}</b>, bet ši paskyra dar neturi šeimos.
+          </p>
+          <p className="muted small" style={{ margin: '6px 0 10px' }}>
+            Sukurk naują šeimą arba įvesk šeimos kodą: kitą kartą su šia paskyra iškart pateksi į savo šeimą.
+          </p>
+          <button
+            className="link-btn"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await backend.signOut()
+                await backend.signInWithGoogle({ existing: true })
+              })
+            }
+          >
+            Prisijungti kita Google paskyra
+          </button>
+        </div>
+      )}
       <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label="Visa šeima viename rate">
         <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
         <circle cx="40" cy="45" r="26" fill="#ffb020" />
@@ -131,7 +166,7 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
       <button className="btn wide" onClick={() => setMode('create')}>
         Sukurti šeimą
       </button>
-      {backend.kind === 'supabase' && (
+      {backend.kind === 'supabase' && !googleEmail && (
         <button
           className="btn google wide"
           disabled={busy}

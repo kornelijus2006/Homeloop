@@ -56,7 +56,11 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
         const res = await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo } })
         if (!res.error) return
       }
-      const res = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
+      const res = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        // Let people pick which Google account, instead of silently reusing the last one.
+        options: { redirectTo, queryParams: { prompt: 'select_account' } },
+      })
       if (res.error) throw new Error('Nepavyko prisijungti su Google: ' + res.error.message)
     },
     async signOut() {

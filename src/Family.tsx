@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
+import { takeGoogleError } from './lib/oauth'
 import type { Member, Role } from './lib/types'
 import { hhmm } from './lib/format'
 import { Avatar } from './ui'
@@ -171,7 +172,7 @@ function AddMember({ familyId, used }: { familyId: string; used: number }) {
 
 function Account() {
   const [acc, setAcc] = useState<{ email: string | null; anonymous: boolean } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() => takeGoogleError())
   useEffect(() => {
     backend.account().then(setAcc).catch(() => setAcc(null))
   }, [])
