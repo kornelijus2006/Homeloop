@@ -122,6 +122,7 @@ export default function App() {
           sessionStorage.setItem(meKey(familyId), id)
           localStorage.setItem(meKey(familyId), id)
           setMeId(id)
+          setTab('pickups')
         }}
       />
     )

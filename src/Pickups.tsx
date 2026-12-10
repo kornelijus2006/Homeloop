@@ -274,7 +274,9 @@ export function AskSheet({ snap, me, now }: Props) {
   if (!p) return null
 
   const child = name(p.child_id)
-  const mine = rankParents(snap.members, p).find((r) => r.member.id === me.id)
+  const ranked = rankParents(snap.members, p)
+  const mine = ranked.find((r) => r.member.id === me.id)
+  const nearest = ranked[0]?.member.id === me.id
   const left = Math.max(0, ANSWER_TIMEOUT_MIN - Math.floor((now - Date.parse(p.asked_at ?? '')) / 60_000))
 
   async function answer(yes: boolean) {
@@ -304,9 +306,8 @@ export function AskSheet({ snap, me, now }: Props) {
           <h2 id="ask-title">Ar gali paimti {accusative(child)}?</h2>
           <p>{p.place_name}</p>
           <div className="why">
-            {mine?.km != null
-              ? `Klausiame tavęs, nes esi arčiausiai: ${km(mine.km)}, apie ${etaMinutes(mine.km)} min. kelio.`
-              : 'Klausiame tavęs, nes arčiau esantys negali.'}{' '}
+            {nearest ? 'Klausiame tavęs, nes esi arčiausiai' : 'Arčiau esantys negali, todėl klausiame tavęs'}
+            {mine?.km != null ? `: ${km(mine.km)}, apie ${etaMinutes(mine.km)} min. kelio.` : '.'}{' '}
             Jei neatsakysi per {left} min., klausime kito.
           </div>
           <div className="row">

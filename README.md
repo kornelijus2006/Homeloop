@@ -1,32 +1,55 @@
-# React + TypeScript + Vite
+# PickUpas
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Kas šiandien paims vaikus?** PickUpas yra šeimos programėlė, kuri pati suorganizuoja vaikų paėmimą iš mokyklos, būrelių ir treniruočių.
 
-Currently, two official plugins are available:
+Jei paėmimo niekas neprisiėmė likus valandai, PickUpas pats klausia arčiausiai esančio suaugusiojo. Jei tas atsako „Negaliu“ arba neatsako per 10 min., klausia kito pagal atstumą. Jei niekas negali, visi suaugę gauna aliarmą. Šalia yra bendras pirkinių sąrašas.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Sukurta IT109 perlaikymui (Unfair Weekend taisyklės), 2026-12-10 – 2026-12-15.
 
-## React Compiler
+## Pagrindinis srautas
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Suaugęs prideda paėmimą: kas, iš kur, kada.
+2. Bet kuris suaugęs gali paspausti **„Aš paimsiu“**.
+3. Likus 60 min., jei niekas neprisiėmė, artimiausias suaugęs gauna klausimą „Ar gali paimti Gabiją?“ su atstumu ir kelionės laiku.
+4. „Negaliu“ arba 10 min. tylos → klausiamas kitas pagal atstumą.
+5. Visi atsisakė → aliarmas visiems: „Niekas nepaims Gabijos!“
+6. Vaikai mato tik savo paėmimus: kas juos paims.
 
-## Expanding the Oxlint configuration
+Logika yra `src/lib/escalation.ts`, ji grynai funkcinė ir padengta testais.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Privatumas
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+- Vaikų vieta **niekada** nesekama.
+- Suaugęs pats pasirenka, ar dalintis vieta (tikra GPS vieta, apytikslė vieta iš sąrašo arba „Nesidalinu“). Ji naudojama tik nuspręsti, ko klausti pirmiausia.
+- Kiekvienas telefonas prisijungia anonimiškai; duomenų bazės eilutės lygio saugumas (RLS) leidžia matyti tik tos šeimos duomenis, prie kurios prisijungta su šeimos kodu (`supabase/schema.sql`).
+- Demonstracijoje naudojami tik išgalvoti šeimos nariai.
+
+## Paleidimas
+
+```bash
+npm install
+npm run dev          # be Supabase: duomenys tik šioje naršyklėje (sinchronizuojasi tarp skirtukų)
+npm test             # logikos testai
+python3 tests/e2e_two_phones.py   # du „telefonai“ naršyklėje: sinchronizacija ir klausimų eilė
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Su tikra sinchronizacija tarp telefonų:
+
+1. Supabase projekte paleiskite `supabase/schema.sql` (SQL Editor).
+2. Authentication → Sign In / Providers → įjunkite **Anonymous sign-ins**.
+3. Sukurkite `.env.production` (ir/ar `.env.local`):
+   ```
+   VITE_SUPABASE_URL=https://xxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=...
+   ```
+   Anon raktas skirtas naršyklei; ką juo galima pasiekti, riboja RLS.
+
+Adresas su `?local` visada naudoja vietinį režimą.
+
+## Technologijos
+
+React + TypeScript + Vite, Supabase (Postgres, Realtime, anoniminė autentifikacija), Vitest, Playwright. Talpinama GitHub Pages.
+
+## Ankstesnis darbas
+
+Iki 2026-12-10 08:00 buvo tik idėja ir interaktyvus vizualinis eskizas („Kartu“ prototipas), sukurtas kaip idėjos iliustracija. Šio repozitorijos kodas parašytas nuo nulio nuo 2026-12-10 08:00.
