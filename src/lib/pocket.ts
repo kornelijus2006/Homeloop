@@ -1,3 +1,4 @@
+import { locale } from './i18n'
 import type { Family, Member, Payout } from './types'
 
 /** Euros a number of points is worth at the family's rate (e.g. 100 points = 10 €). */
@@ -27,5 +28,5 @@ export function progress(m: Member, payouts: Payout[], f: Pick<Family, 'payout_p
 }
 
 export function euro(n: number): string {
-  return n.toLocaleString('lt-LT', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'
+  return n.toLocaleString(locale(), { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'
 }

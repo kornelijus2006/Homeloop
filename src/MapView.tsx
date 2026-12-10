@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react'
 import type { Snapshot } from './lib/backend'
 import { distanceKm } from './lib/escalation'
 import { km, relative } from './lib/format'
+import { L as tr } from './lib/i18n'
 import type { LocationState } from './lib/useLiveLocation'
 import type { Member } from './lib/types'
 import { Avatar } from './ui'
@@ -33,7 +34,7 @@ function pinIcon(m: Member, isMe: boolean, stale: boolean) {
     html:
       `<span class="pin${isMe ? ' me' : ''}${stale ? ' stale' : ''}" style="--c:${m.color}">` +
       `<span class="pin-face">${esc(m.name.slice(0, 1))}</span>` +
-      `<span class="pin-name">${esc(isMe ? 'Tu' : m.name)}${stale ? ' <i>⏱</i>' : ''}</span></span>`,
+      `<span class="pin-name">${esc(isMe ? tr('Tu', 'You') : m.name)}${stale ? ' <i>⏱</i>' : ''}</span></span>`,
     iconSize: [56, 64],
     iconAnchor: [28, 30],
   })
@@ -145,10 +146,13 @@ export function MapView({ snap, me, locState }: Props) {
   }
 
   const status: Record<LocationState, string> = {
-    starting: 'Ieškoma tavo vietos…',
-    on: 'Tavo vieta gyvai rodoma šeimai',
-    denied: 'Naršyklė neleidžia naudoti vietos. Leisk ją naršyklės nustatymuose, kad šeima tave matytų.',
-    unsupported: 'Šis įrenginys vietos nepalaiko.',
+    starting: tr('Ieškoma tavo vietos…', 'Finding your location…'),
+    on: tr('Tavo vieta gyvai rodoma šeimai', 'Your family sees your location live'),
+    denied: tr(
+      'Naršyklė neleidžia naudoti vietos. Leisk ją naršyklės nustatymuose, kad šeima tave matytų.',
+      "The browser doesn't allow location. Allow it in the browser settings so your family can see you.",
+    ),
+    unsupported: tr('Šis įrenginys vietos nepalaiko.', "This device doesn't support location."),
   }
 
   const others = snap.members
@@ -162,20 +166,20 @@ export function MapView({ snap, me, locState }: Props) {
 
   return (
     <>
-      <h2 className="screen">Kur visi</h2>
+      <h2 className="screen">{tr('Kur visi', 'Where is everyone')}</h2>
       <div className="map-card">
-        <div className="map" ref={box} role="application" aria-label="Šeimos žemėlapis" />
+        <div className="map" ref={box} role="application" aria-label={tr('Šeimos žemėlapis', 'Family map')} />
         <p className={'loc-status ' + locState} role="status">
           <span className="dot" />
           {status[locState]}
         </p>
         <div className="map-buttons">
-          <button type="button" onClick={showAll} aria-label="Rodyti visus">
+          <button type="button" onClick={showAll} aria-label={tr('Rodyti visus', 'Show everyone')}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
             </svg>
           </button>
-          <button type="button" onClick={() => focus(meNow)} disabled={meNow.lat == null} aria-label="Rodyti mane">
+          <button type="button" onClick={() => focus(meNow)} disabled={meNow.lat == null} aria-label={tr('Rodyti mane', 'Show me')}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="3.5" />
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
@@ -192,7 +196,9 @@ export function MapView({ snap, me, locState }: Props) {
               <span className="name">
                 <b>{m.name}</b>
                 <small>
-                  {m.loc_at ? `atnaujinta ${relative(Date.parse(m.loc_at), Date.now())}` : 'vieta dar nežinoma'}
+                  {m.loc_at
+                    ? tr(`atnaujinta ${relative(Date.parse(m.loc_at), Date.now())}`, `updated ${relative(Date.parse(m.loc_at), Date.now())}`)
+                    : tr('vieta dar nežinoma', 'location not known yet')}
                 </small>
               </span>
               {dist != null && <span className="dist">{km(dist)}</span>}
@@ -201,8 +207,10 @@ export function MapView({ snap, me, locState }: Props) {
         ))}
       </ul>
       <p className="muted small">
-        Vietą mato tik jūsų šeima. Saugoma tik paskutinė vieta, be istorijos. Vieta atsinaujina, kol Homeloop atidarytas
-        telefone; senesnės nei {STALE_MIN} min. vietos pažymėtos laikrodžiu.
+        {tr(
+          `Vietą mato tik jūsų šeima. Saugoma tik paskutinė vieta, be istorijos. Vieta atsinaujina, kol Homeloop atidarytas telefone; senesnės nei ${STALE_MIN} min. vietos pažymėtos laikrodžiu.`,
+          `Only your family sees locations. Only the latest one is kept, no history. Locations update while Homeloop is open on the phone; ones older than ${STALE_MIN} min are marked with a clock.`,
+        )}
       </p>
     </>
   )

@@ -3,7 +3,9 @@ import { takeGoogleError } from './lib/oauth'
 import { backend } from './lib/config'
 import { seedSampleFamily } from './lib/seed'
 import type { Member, Role } from './lib/types'
-import { Avatar } from './ui'
+import { Avatar, LangPick } from './ui'
+import { EmailSignIn } from './EmailSignIn'
+import { both, L } from './lib/i18n'
 
 export const COLORS = ['#e4572e', '#2f5fd0', '#7a4fb8', '#d63c78', '#12907c', '#d98a00', '#3d7a2a', '#a1503a']
 
@@ -23,8 +25,8 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
   const [myName, setMyName] = useState('')
   const [role, setRole] = useState<Role>('parent')
   const [code, setCode] = useState(initialCode)
-  // Signed in with Google, but that account isn't in any family yet.
-  const [googleEmail, setGoogleEmail] = useState<string | null>(null)
+  // Signed in (Google or email), but that account isn't in any family yet.
+  const [accountEmail, setAccountEmail] = useState<string | null>(null)
 
   useEffect(() => {
     const e = takeGoogleError()
@@ -32,7 +34,7 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
     if (backend.kind !== 'supabase') return
     backend
       .account()
-      .then((a) => setGoogleEmail(!a.anonymous && a.email ? a.email : null))
+      .then((a) => setAccountEmail(!a.anonymous && a.email ? a.email : null))
       .catch(() => {})
   }, [])
 
@@ -55,31 +57,32 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
         onSubmit={(e) => {
           e.preventDefault()
           run(async () => {
-            const f = await backend.createFamily(familyName.trim() || 'Mūsų šeima')
+            const f = await backend.createFamily(familyName.trim() || L('Mūsų šeima', 'Our family'))
             const uid = await backend.deviceUserId()
             const [me] = await backend.addMembers(f.id, [{ name: myName.trim(), role, color: COLORS[0], user_id: uid }])
-            await backend.log(f.id, 'info', `${me.name} sukūrė šeimą. Pakvieskite kitus su kodu ${f.code}.`)
+            await backend.log(f.id, 'info', both(`${me.name} sukūrė šeimą. Pakvieskite kitus su kodu ${f.code}.`, `${me.name} created the family. Invite the others with code ${f.code}.`))
             onReady(f.id, me.id)
           })
         }}
       >
+        <LangPick />
         <button type="button" className="back" onClick={() => setMode('home')}>
-          ‹ Atgal
+          ‹ {L('Atgal', 'Back')}
         </button>
-        <h2 className="screen">Nauja šeima</h2>
+        <h2 className="screen">{L('Nauja šeima', 'New family')}</h2>
         <label className="field">
-          Šeimos pavadinimas
-          <input value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder="pvz. Sinkevičių šeima" maxLength={40} />
+          {L('Šeimos pavadinimas', 'Family name')}
+          <input value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder={L('pvz. Sinkevičių šeima', 'e.g. The Smiths')} maxLength={40} />
         </label>
         <label className="field">
-          Tavo vardas
-          <input value={myName} onChange={(e) => setMyName(e.target.value)} placeholder="pvz. Tėtis arba Rustė" required maxLength={24} autoComplete="given-name" />
+          {L('Tavo vardas', 'Your name')}
+          <input value={myName} onChange={(e) => setMyName(e.target.value)} placeholder={L('pvz. Tėtis arba Rustė', 'e.g. Dad or Anna')} required maxLength={24} autoComplete="given-name" />
         </label>
         <RolePick role={role} setRole={setRole} />
         <button className="btn wide" disabled={busy || !myName.trim()}>
-          Sukurti šeimą
+          {L('Sukurti šeimą', 'Create family')}
         </button>
-        <p className="muted small">Tada gausi šeimos kodą, kurį galėsi nusiųsti kitiems.</p>
+        <p className="muted small">{L('Tada gausi šeimos kodą, kurį galėsi nusiųsti kitiems.', "You'll get a family code to send to the others.")}</p>
         {error && <p className="error" role="alert">{error}</p>}
       </form>
     )
@@ -94,12 +97,13 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
           run(async () => onReady((await backend.joinFamily(code)).id))
         }}
       >
+        <LangPick />
         <button type="button" className="back" onClick={() => setMode('home')}>
-          ‹ Atgal
+          ‹ {L('Atgal', 'Back')}
         </button>
-        <h2 className="screen">Prisijungti prie šeimos</h2>
+        <h2 className="screen">{L('Prisijungti prie šeimos', 'Join a family')}</h2>
         <label className="field">
-          Šeimos kodas
+          {L('Šeimos kodas', 'Family code')}
           <input
             className="code-input"
             value={code}
@@ -112,10 +116,10 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
           />
         </label>
         <p className="muted small" style={{ marginTop: -4 }}>
-          Kodą rasi šeimos nario Homeloop programėlėje, skiltyje „Šeima“.
+          {L('Kodą rasi šeimos nario Homeloop programėlėje, skiltyje „Šeima“.', "Find the code in a family member's Homeloop app, under “Family”.")}
         </p>
         <button className="btn wide" disabled={busy || code.trim().length < 6}>
-          Toliau
+          {L('Toliau', 'Continue')}
         </button>
         {error && <p className="error" role="alert">{error}</p>}
       </form>
@@ -124,17 +128,27 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
 
   return (
     <div className="welcome">
+      <LangPick />
       <h1>
         Home<span>loop</span>
       </h1>
-      <p className="lead">Visa šeima vienoje programėlėje: kalendorius, pirkiniai, darbai ir kas paims vaikus.</p>
-      {googleEmail && (
+      <p className="lead">
+        {L(
+          'Visa šeima vienoje programėlėje: kalendorius, pirkiniai, darbai ir kas paims vaikus.',
+          'The whole family in one app: calendar, shopping, chores and who picks up the kids.',
+        )}
+      </p>
+      {accountEmail && (
         <div className="panel google-note" role="status">
           <p style={{ margin: 0 }}>
-            Prisijungei su Google kaip <b>{googleEmail}</b>, bet ši paskyra dar neturi šeimos.
+            {L('Prisijungei kaip', 'You signed in as')} <b>{accountEmail}</b>
+            {L(', bet ši paskyra dar neturi šeimos.', ", but this account doesn't have a family yet.")}
           </p>
           <p className="muted small" style={{ margin: '6px 0 10px' }}>
-            Sukurk naują šeimą arba įvesk šeimos kodą: kitą kartą su šia paskyra iškart pateksi į savo šeimą.
+            {L(
+              'Sukurk naują šeimą arba įvesk šeimos kodą: kitą kartą su šia paskyra iškart pateksi į savo šeimą.',
+              "Create a new family or enter a family code. Next time this account takes you straight to your family.",
+            )}
           </p>
           <button
             className="link-btn"
@@ -142,15 +156,15 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
             onClick={() =>
               run(async () => {
                 await backend.signOut()
-                await backend.signInWithGoogle({ existing: true })
+                setAccountEmail(null)
               })
             }
           >
-            Prisijungti kita Google paskyra
+            {L('Prisijungti kita paskyra', 'Use another account')}
           </button>
         </div>
       )}
-      <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label="Visa šeima viename rate">
+      <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label={L('Visa šeima viename rate', 'The whole family in one loop')}>
         <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
         <circle cx="40" cy="45" r="26" fill="#ffb020" />
         <text x="40" y="52" textAnchor="middle" fontWeight="800" fontSize="20" fill="#14213d">?</text>
@@ -160,39 +174,42 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
         <path d="m271 45 6 6 11-12" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <p style={{ margin: '0 0 8px' }}>
-        Homeloop ne tik saugo sąrašus, bet ir pats organizuoja: jei vaiko paėmimo niekas neprisiėmė, paklausia arčiausiai
-        esančio suaugusiojo, o neprisiimtus darbus teisingai paskirsto.
+        {L(
+          'Homeloop ne tik saugo sąrašus, bet ir pats organizuoja: jei vaiko paėmimo niekas neprisiėmė, paklausia arčiausiai esančio suaugusiojo, o neprisiimtus darbus teisingai paskirsto.',
+          "Homeloop doesn't just keep lists, it organizes: if nobody has taken a child's pickup, it asks the nearest adult, and it shares out unclaimed chores fairly.",
+        )}
       </p>
       <button className="btn wide" onClick={() => setMode('create')}>
-        Sukurti šeimą
+        {L('Sukurti šeimą', 'Create a family')}
       </button>
-      {backend.kind === 'supabase' && !googleEmail && (
+      {backend.kind === 'supabase' && !accountEmail && (
         <button
           className="btn google wide"
           disabled={busy}
           onClick={() => run(() => backend.signInWithGoogle({ existing: true }))}
         >
-          <GoogleMark /> Jau turiu paskyrą: prisijungti su Google
+          <GoogleMark /> {L('Jau turiu paskyrą: prisijungti su Google', 'I have an account: sign in with Google')}
+      {backend.kind === 'supabase' && !accountEmail && <EmailSignIn />}
         </button>
       )}
       <button className="btn quiet wide" onClick={() => setMode('join')}>
-        Turiu šeimos kodą
+        {L('Turiu šeimos kodą', 'I have a family code')}
       </button>
       <button
         className="link-btn"
         disabled={busy}
         onClick={() =>
           run(async () => {
-            const f = await backend.createFamily('Pavyzdinė šeima')
+            const f = await backend.createFamily(L('Pavyzdinė šeima', 'Sample family'))
             await seedSampleFamily(backend, f.id, Date.now())
             onReady(f.id)
           })
         }
       >
-        Išbandyti su pavyzdine šeima
+        {L('Išbandyti su pavyzdine šeima', 'Try it with a sample family')}
       </button>
       {error && <p className="error" role="alert">{error}</p>}
-      {backend.kind === 'local' && <p className="muted small">Bandomasis režimas: duomenys saugomi tik šioje naršyklėje.</p>}
+      {backend.kind === 'local' && <p className="muted small">{L('Bandomasis režimas: duomenys saugomi tik šioje naršyklėje.', 'Test mode: data is kept only in this browser.')}</p>}
     </div>
   )
 }
@@ -200,15 +217,15 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
 function RolePick({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
   return (
     <fieldset className="field role-pick">
-      <legend>Kas tu šeimoje?</legend>
+      <legend>{L('Kas tu šeimoje?', 'Who are you in the family?')}</legend>
       <div className="row">
         <button type="button" className={'choice' + (role === 'parent' ? ' on' : '')} aria-pressed={role === 'parent'} onClick={() => setRole('parent')}>
-          <b>Suaugęs</b>
-          <small>gali paimti vaikus</small>
+          <b>{L('Suaugęs', 'Adult')}</b>
+          <small>{L('gali paimti vaikus', 'can pick up the kids')}</small>
         </button>
         <button type="button" className={'choice' + (role === 'child' ? ' on' : '')} aria-pressed={role === 'child'} onClick={() => setRole('child')}>
-          <b>Vaikas</b>
-          <small>mato, kas jį paims</small>
+          <b>{L('Vaikas', 'Child')}</b>
+          <small>{L('mato, kas jį paims', 'sees who picks them up')}</small>
         </button>
       </div>
     </fieldset>
@@ -240,23 +257,24 @@ export function WhoAmI({ members, familyId, familyName, onPick, onLeave }: WhoPr
 
   return (
     <div className="welcome">
-      <h2 className="screen">Sveiki atvykę į „{familyName}“</h2>
+      <LangPick />
+      <h2 className="screen">{L(`Sveiki atvykę į „${familyName}“`, `Welcome to “${familyName}”`)}</h2>
       {free.length > 0 && !adding && (
         <>
           <p className="muted" style={{ marginTop: -8 }}>
-            Jei tave jau pridėjo kitas šeimos narys, pasirink save.
+            {L('Jei tave jau pridėjo kitas šeimos narys, pasirink save.', 'If another family member already added you, pick yourself.')}
           </p>
           <div className="pick-grid">
             {free.map((m) => (
               <button key={m.id} onClick={() => claim(m)} disabled={busy}>
                 <Avatar m={m} size="lg" />
                 {m.name}
-                <small>{m.role === 'parent' ? 'suaugęs' : 'vaikas'}</small>
+                <small>{m.role === 'parent' ? L('suaugęs', 'adult') : L('vaikas', 'child')}</small>
               </button>
             ))}
           </div>
           <button className="btn quiet wide" style={{ marginTop: 14 }} onClick={() => setAdding(true)}>
-            Manęs sąraše nėra
+            {L('Manęs sąraše nėra', "I'm not on the list")}
           </button>
         </>
       )}
@@ -270,17 +288,17 @@ export function WhoAmI({ members, familyId, familyName, onPick, onLeave }: WhoPr
             const [me] = await backend.addMembers(familyId, [
               { name: name.trim(), role, color: COLORS[members.length % COLORS.length], user_id: uid },
             ])
-            await backend.log(familyId, 'info', `${me.name} prisijungė prie šeimos.`)
+            await backend.log(familyId, 'info', both(`${me.name} prisijungė prie šeimos.`, `${me.name} joined the family.`))
             onPick(me.id)
           }}
         >
           <label className="field">
-            Tavo vardas
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="pvz. Mama arba Gabija" required maxLength={24} autoFocus />
+            {L('Tavo vardas', 'Your name')}
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('pvz. Mama arba Gabija', 'e.g. Mom or Emma')} required maxLength={24} autoFocus />
           </label>
           <RolePick role={role} setRole={setRole} />
           <button className="btn wide" disabled={busy || !name.trim()}>
-            Prisijungti
+            {L('Prisijungti', 'Join')}
           </button>
         </form>
       )}
@@ -294,11 +312,11 @@ export function WhoAmI({ members, familyId, familyName, onPick, onLeave }: WhoPr
             setBusy(false)
           }}
         >
-          Užpildyti pavyzdine šeima
+          {L('Užpildyti pavyzdine šeima', 'Fill with a sample family')}
         </button>
       )}
       <button className="link-btn" onClick={onLeave}>
-        Tai ne mano šeima
+        {L('Tai ne mano šeima', 'This is not my family')}
       </button>
     </div>
   )

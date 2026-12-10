@@ -1,3 +1,4 @@
+import { L } from './i18n'
 import type { Backend, NewChore, NewEvent, NewMember, NewPickup, Snapshot } from './backend'
 import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Payout, Pickup } from './types'
 
@@ -64,7 +65,7 @@ export const localBackend: Backend = {
   },
   async joinFamily(c) {
     const family = read().families.find((f) => f.code === c.trim().toUpperCase())
-    if (!family) throw new Error('Tokio šeimos kodo nėra.')
+    if (!family) throw new Error(L('Tokio šeimos kodo nėra.', 'There is no family with this code.'))
     localStorage.setItem(FAMILY_KEY, family.id)
     return family
   },
@@ -78,7 +79,10 @@ export const localBackend: Backend = {
     return { email: null, anonymous: true }
   },
   async signInWithGoogle() {
-    throw new Error('Prisijungimas su Google veikia tik tikroje versijoje, ne bandomajame režime.')
+    throw new Error(L('Prisijungimas su Google veikia tik tikroje versijoje, ne bandomajame režime.', 'Google sign-in works only in the real version, not in test mode.'))
+  },
+  async sendEmailLink() {
+    throw new Error(L('Prisijungimas el. paštu veikia tik tikroje versijoje, ne bandomajame režime.', 'Email sign-in works only in the real version, not in test mode.'))
   },
   async signOut() {
     localStorage.removeItem(FAMILY_KEY)
@@ -89,7 +93,7 @@ export const localBackend: Backend = {
   async load(fid): Promise<Snapshot> {
     const db = read()
     const family = db.families.find((f) => f.id === fid)
-    if (!family) throw new Error('Šeima nerasta.')
+    if (!family) throw new Error(L('Šeima nerasta.', 'Family not found.'))
     const mine = <T extends { family_id: string }>(rows: T[]) => rows.filter((r) => r.family_id === fid)
     return {
       family,

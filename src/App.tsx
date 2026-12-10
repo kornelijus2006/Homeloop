@@ -13,12 +13,14 @@ import { Chores } from './Chores'
 import { Today, type Tab } from './Today'
 import { Calendar } from './Calendar'
 import { useLiveLocation } from './lib/useLiveLocation'
+import { both, L, shown, useLang } from './lib/i18n'
 
 // The map library is large, so it loads only when someone opens the map.
 const MapView = lazy(() => import('./MapView'))
 const meKey = (fid: string) => 'homeloop-me-' + fid
 
 export default function App() {
+  useLang() // re-render everything when the language changes
   const [familyId, setFamilyId] = useState<string | null | undefined>(undefined)
   const [meId, setMeId] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('today')
@@ -78,15 +80,18 @@ export default function App() {
       for (const { p, step } of work) {
         const patch = applyStep(p, step, new Date(now).toISOString())
         if (step.type === 'none' || !patch || !(await backend.updatePickup(p.id, p.version, patch))) continue
-        const child = snap.members.find((m) => m.id === p.child_id)?.name ?? 'vaiko'
+        const child = snap.members.find((m) => m.id === p.child_id)?.name ?? '?'
         const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? '?'
         if (step.type !== 'askAll' && step.skipped)
-          await backend.log(snap.family.id, 'ask', `${name(step.skipped)} neatsakė per 10 min.`)
+          await backend.log(snap.family.id, 'ask', both(`${name(step.skipped)} neatsakė per 10 min.`, `${name(step.skipped)} didn't answer within 10 min.`))
         if (step.type === 'askAll') {
           await backend.log(
             snap.family.id,
             'ask',
-            `Niekas neprisiėmė ${genitive(child)} ${hhmm(p.pickup_at)} (${p.place_name}). Klausiame visų suaugusiųjų.`,
+            both(
+              `Niekas neprisiėmė ${genitive(child)} ${hhmm(p.pickup_at)} (${p.place_name}). Klausiame visų suaugusiųjų.`,
+              `Nobody has taken ${child}'s pickup at ${hhmm(p.pickup_at)} (${p.place_name}). Asking all adults.`,
+            ),
           )
         } else if (step.type === 'ask') {
           const r = rankParents(snap.members, p).find((x) => x.member.id === step.memberId)
@@ -94,10 +99,13 @@ export default function App() {
           await backend.log(
             snap.family.id,
             'ask',
-            `Niekas neprisiėmė ${genitive(child)} ${hhmm(p.pickup_at)}. Klausiame ${genitive(name(step.memberId))}${dist}.`,
+            both(
+              `Niekas neprisiėmė ${genitive(child)} ${hhmm(p.pickup_at)}. Klausiame ${genitive(name(step.memberId))}${dist}.`,
+              `Nobody has taken ${child}'s pickup at ${hhmm(p.pickup_at)}. Asking ${name(step.memberId)}${dist}.`,
+            ),
           )
         } else {
-          await backend.log(snap.family.id, 'alert', `Niekas nepaims ${genitive(child)} ${hhmm(p.pickup_at)}!`)
+          await backend.log(snap.family.id, 'alert', both(`Niekas nepaims ${genitive(child)} ${hhmm(p.pickup_at)}!`, `Nobody will pick up ${child} at ${hhmm(p.pickup_at)}!`))
         }
       }
     })().finally(() => (running.current = false))
@@ -115,8 +123,9 @@ export default function App() {
     fresh.forEach((a) => seen.current!.add(a.id))
     const last = fresh.at(-1)
     if (!last || !me) return
-    if (last.text.startsWith(me.name + ' ')) return // my own action
-    setToast(last.text)
+    const text = shown(last.text)
+    if (text.startsWith(me.name + ' ')) return // my own action
+    setToast(text)
     window.setTimeout(() => setToast(null), 4500)
   }, [snap, me])
 
@@ -127,7 +136,10 @@ export default function App() {
     const who = snap.members.find((m) => m.id === reminderFor.child_id)?.name ?? ''
     navigator.vibrate?.([200, 100, 200])
     if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-      new Notification('Homeloop', { body: `Po valandos paimti ${accusative(who)}: ${reminderFor.place_name}, ${hhmm(reminderFor.pickup_at)}.` })
+      new Notification('Homeloop', { body: L(
+          `Po valandos paimti ${accusative(who)}: ${reminderFor.place_name}, ${hhmm(reminderFor.pickup_at)}.`,
+          `In an hour: pick up ${who} at ${reminderFor.place_name}, ${hhmm(reminderFor.pickup_at)}.`,
+        ), })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reminderFor?.id])
@@ -139,12 +151,12 @@ export default function App() {
     const child = snap.members.find((m) => m.id === askedFor.child_id)?.name ?? ''
     navigator.vibrate?.([200, 100, 200])
     if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-      new Notification('Homeloop', { body: `Ar gali paimti ${accusative(child)} ${hhmm(askedFor.pickup_at)}?` })
+      new Notification('Homeloop', { body: L(`Ar gali paimti ${accusative(child)} ${hhmm(askedFor.pickup_at)}?`, `Can you pick up ${child} at ${hhmm(askedFor.pickup_at)}?`) })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedFor?.id, askedFor?.asked_member])
 
-  if (familyId === undefined) return <div className="empty">Kraunama…</div>
+  if (familyId === undefined) return <div className="empty">{L('Kraunama…', 'Loading…')}</div>
 
   if (!familyId) {
     return (
@@ -164,7 +176,7 @@ export default function App() {
   }
 
   if (error && !snap) return <div className="empty error">{error}</div>
-  if (!snap) return <div className="empty">Kraunama…</div>
+  if (!snap) return <div className="empty">{L('Kraunama…', 'Loading…')}</div>
 
   if (!me) {
     return (
@@ -199,13 +211,13 @@ export default function App() {
         <h1 className="wordmark">
           Home<span>loop</span>
         </h1>
-        <button className="me" onClick={() => setTab('family')} aria-label={`Tu esi ${me.name}. Atidaryti šeimą`}>
+        <button className="me" onClick={() => setTab('family')} aria-label={L(`Tu esi ${me.name}. Atidaryti šeimą`, `You are ${me.name}. Open family`)}>
           <Avatar m={me} />
           {me.name}
         </button>
       </header>
       {clockOffset !== 0 && (
-        <div className="demo-clock">Demonstracinis laikas: {hhmm(now)}</div>
+        <div className="demo-clock">{L('Laikas (testas):', 'Time (test):')} {hhmm(now)}</div>
       )}
 
       <main>
@@ -214,7 +226,7 @@ export default function App() {
         {tab === 'chores' && <Chores snap={snap} me={me} now={now} />}
         {tab === 'calendar' && <Calendar snap={snap} me={me} now={now} go={setTab} />}
         {tab === 'map' && (
-          <Suspense fallback={<div className="empty">Kraunamas žemėlapis…</div>}>
+          <Suspense fallback={<div className="empty">{L('Kraunamas žemėlapis…', 'Loading the map…')}</div>}>
             <MapView snap={snap} me={me} locState={locState} />
           </Suspense>
         )}
@@ -240,14 +252,14 @@ export default function App() {
         )}
       </main>
 
-      <nav className="tabs" aria-label="Skiltys">
+      <nav className="tabs" aria-label={L('Skiltys', 'Sections')}>
         {(
           [
-            ['today', 'Šiandien', icons.today, alerts],
-            ['calendar', 'Kalendorius', icons.calendar, 0],
-            ['list', 'Pirkiniai', icons.list, listCount],
-            ['chores', 'Darbai', icons.chores, choreCount],
-            ['map', 'Kur visi', icons.map, 0],
+            ['today', L('Šiandien', 'Today'), icons.today, alerts],
+            ['calendar', L('Kalendorius', 'Calendar'), icons.calendar, 0],
+            ['list', L('Pirkiniai', 'Shopping'), icons.list, listCount],
+            ['chores', L('Darbai', 'Chores'), icons.chores, choreCount],
+            ['map', L('Kur visi', 'Map'), icons.map, 0],
           ] as const
         ).map(([id, label, icon, n]) => (
           <button key={id} aria-current={tab === id || (id === 'today' && tab === 'pickups') ? 'page' : undefined} onClick={() => setTab(id)}>

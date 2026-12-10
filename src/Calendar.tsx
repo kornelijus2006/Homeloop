@@ -1,3 +1,4 @@
+import { both, L, locale } from './lib/i18n'
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
@@ -6,7 +7,7 @@ import type { Member } from './lib/types'
 import type { Tab } from './Today'
 import { Avatar } from './ui'
 
-const WEEKDAYS = ['Pr', 'An', 'Tr', 'Kt', 'Pn', 'Št', 'Sk']
+const weekdays = () => L('Pr An Tr Kt Pn Št Sk', 'Mon Tue Wed Thu Fri Sat Sun').split(' ')
 
 function startOfDay(t: number) {
   const d = new Date(t)
@@ -69,11 +70,11 @@ export function Calendar({ snap, me, now, go }: Props) {
                       </span>
                     ))
                   ) : (
-                    <span className="chip all">Visa šeima</span>
+                    <span className="chip all">{L('Visa šeima', 'Whole family')}</span>
                   )}
                 </span>
               </span>
-              <button className="x" aria-label={`Ištrinti: ${e.title}`} onClick={() => backend.deleteEvent(e.id)}>
+              <button className="x" aria-label={L(`Ištrinti: ${e.title}`, `Delete: ${e.title}`)} onClick={() => backend.deleteEvent(e.id)}>
                 ×
               </button>
             </div>
@@ -86,10 +87,10 @@ export function Calendar({ snap, me, now, go }: Props) {
         const child = byId(p.child_id)
         const who =
           p.status === 'claimed' || p.status === 'done'
-            ? `paims ${byId(p.claimed_by)?.name ?? ''}`
+            ? L(`paims ${byId(p.claimed_by)?.name ?? ''}`, `${byId(p.claimed_by)?.name ?? ''} picks up`)
             : p.status === 'nobody'
-              ? 'niekas nepaims!'
-              : 'dar niekas neprisiėmė'
+              ? L('niekas nepaims!', 'nobody will pick up!')
+              : L('dar niekas neprisiėmė', 'nobody has taken it yet')
         return {
           t: p.pickup_at,
           key: p.id,
@@ -97,7 +98,7 @@ export function Calendar({ snap, me, now, go }: Props) {
             <button className={'event pickup ' + p.status} onClick={() => go('pickups')} style={{ ['--c' as string]: child?.color }}>
               <span className="ev-time">{hhmm(p.pickup_at)}</span>
               <span className="ev-body">
-                <b>Paimti: {child?.name}</b>
+                <b>{L('Paimti', 'Pick up')}: {child?.name}</b>
                 <span className="muted small">
                   {p.place_name} · {who}
                 </span>
@@ -108,27 +109,27 @@ export function Calendar({ snap, me, now, go }: Props) {
       }),
   ].sort((a, b) => a.t.localeCompare(b.t))
 
-  const title = new Date(day).toLocaleDateString('lt-LT', { weekday: 'long', month: 'long', day: 'numeric' })
+  const title = new Date(day).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })
 
   return (
     <>
       <div className="cal-head">
-        <h2 className="screen">Kalendorius</h2>
+        <h2 className="screen">{L('Kalendorius', 'Calendar')}</h2>
         <div className="row" style={{ flex: 'none' }}>
-          <button className="btn quiet sm" aria-label="Ankstesnė savaitė" onClick={() => setDay(addDays(day, -7))}>
+          <button className="btn quiet sm" aria-label={L('Ankstesnė savaitė', 'Previous week')} onClick={() => setDay(addDays(day, -7))}>
             ‹
           </button>
           <button className="btn quiet sm" disabled={day === today} onClick={() => setDay(today)}>
-            Šiandien
+            {L('Šiandien', 'Today')}
           </button>
-          <button className="btn quiet sm" aria-label="Kita savaitė" onClick={() => setDay(addDays(day, 7))}>
+          <button className="btn quiet sm" aria-label={L('Kita savaitė', 'Next week')} onClick={() => setDay(addDays(day, 7))}>
             ›
           </button>
         </div>
       </div>
 
-      <div className="days" role="tablist" aria-label="Savaitės dienos">
-        {WEEKDAYS.map((w, i) => {
+      <div className="days" role="tablist" aria-label={L('Savaitės dienos', 'Days of the week')}>
+        {weekdays().map((w, i) => {
           const d = addDays(week, i)
           return (
             <button
@@ -147,7 +148,7 @@ export function Calendar({ snap, me, now, go }: Props) {
       </div>
 
       <h3 className="group">{title.charAt(0).toUpperCase() + title.slice(1)}</h3>
-      {rows.length === 0 && <div className="empty">Šią dieną nieko nesuplanuota.</div>}
+      {rows.length === 0 && <div className="empty">{L('Šią dieną nieko nesuplanuota.', 'Nothing planned for this day.')}</div>}
       {rows.map((r) => (
         <div key={r.key}>{r.node}</div>
       ))}
@@ -156,7 +157,7 @@ export function Calendar({ snap, me, now, go }: Props) {
         <AddEvent snap={snap} me={me} day={day} onDone={() => setAdding(false)} />
       ) : (
         <button className="btn wide" style={{ marginTop: 12 }} onClick={() => setAdding(true)}>
-          Pridėti įvykį
+          {L('Pridėti įvykį', 'Add event')}
         </button>
       )}
     </>
@@ -186,36 +187,43 @@ function AddEvent({ snap, me, day, onDone }: { snap: Snapshot; me: Member; day: 
           member_ids: who,
           created_by: me.id,
         })
-        await backend.log(snap.family.id, 'info', `${me.name} įrašė į kalendorių: ${title.trim()}, ${date.slice(5).replace('-', '.')} ${time}.`)
+        await backend.log(
+          snap.family.id,
+          'info',
+          both(
+            `${me.name} įrašė į kalendorių: ${title.trim()}, ${date.slice(5).replace('-', '.')} ${time}.`,
+            `${me.name} added to the calendar: ${title.trim()}, ${date.slice(8)}/${date.slice(5, 7)} ${time}.`,
+          ),
+        )
         onDone()
       }}
     >
       <label className="field">
-        Kas vyks?
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="pvz. Tėvų susirinkimas" autoFocus required />
+        {L('Kas vyks?', "What's happening?")}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L('pvz. Tėvų susirinkimas', 'e.g. Parent-teacher meeting')} autoFocus required />
       </label>
       <div className="row">
         <label className="field">
-          Data
+          {L('Data', 'Date')}
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </label>
         <label className="field">
-          Laikas
+          {L('Laikas', 'Time')}
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
       </div>
       <label className="field">
-        Trukmė
+        {L('Trukmė', 'Duration')}
         <select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-          <option value={0}>Nenurodyta</option>
-          <option value={30}>30 min.</option>
-          <option value={60}>1 val.</option>
-          <option value={120}>2 val.</option>
-          <option value={180}>3 val.</option>
+          <option value={0}>{L('Nenurodyta', 'Not set')}</option>
+          <option value={30}>30 min</option>
+          <option value={60}>{L('1 val.', '1 h')}</option>
+          <option value={120}>{L('2 val.', '2 h')}</option>
+          <option value={180}>{L('3 val.', '3 h')}</option>
         </select>
       </label>
       <fieldset className="field who-pick">
-        <legend>Kam? (nieko nepažymėjus – visai šeimai)</legend>
+        <legend>{L('Kam? (nieko nepažymėjus – visai šeimai)', 'For whom? (none selected = whole family)')}</legend>
         <div className="ev-who">
           {snap.members.map((m) => (
             <button
@@ -233,9 +241,9 @@ function AddEvent({ snap, me, day, onDone }: { snap: Snapshot; me: Member; day: 
       </fieldset>
       <div className="row">
         <button type="button" className="btn quiet" onClick={onDone}>
-          Atšaukti
+          {L('Atšaukti', 'Cancel')}
         </button>
-        <button className="btn">Pridėti</button>
+        <button className="btn">{L('Pridėti', 'Add')}</button>
       </div>
     </form>
   )

@@ -38,6 +38,8 @@ export interface Backend {
    * the Google account is linked to it. If that Google account already has Homeloop, it signs in to that one.
    */
   signInWithGoogle(opts?: { existing?: boolean }): Promise<void>
+  /** Emails a sign-in link. keepThisPhone: attach the email to this phone's account instead of switching accounts. */
+  sendEmailLink(email: string, opts?: { keepThisPhone?: boolean }): Promise<void>
   signOut(): Promise<void>
   load(familyId: string): Promise<Snapshot>
   /** Calls back whenever anything in the family changes, on this phone or another. */

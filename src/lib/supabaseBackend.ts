@@ -1,3 +1,4 @@
+import { L } from './i18n'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Backend, Snapshot } from './backend'
 import type { Family, Member } from './types'
@@ -18,7 +19,14 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     const { data } = await sb.auth.getSession()
     if (data.session) return
     const { error } = await sb.auth.signInAnonymously()
-    if (error) throw new Error('Nepavyko prisijungti: ' + error.message)
+    if (error) throw new Error(L('Nepavyko prisijungti: ', 'Could not sign in: ') + error.message)
+  }
+
+  function friendly(message: string): string {
+    if (/rate limit|too many|seconds/i.test(message))
+      return L('Per daug laiškų per trumpą laiką. Palauk ir bandyk vėl.', 'Too many emails in a short time. Wait a bit and try again.')
+    if (/invalid|format/i.test(message)) return L('Patikrink el. pašto adresą.', 'Check the email address.')
+    return L('Nepavyko išsiųsti laiško: ', 'Could not send the email: ') + message
   }
 
   function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -61,7 +69,21 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
         // Let people pick which Google account, instead of silently reusing the last one.
         options: { redirectTo, queryParams: { prompt: 'select_account' } },
       })
-      if (res.error) throw new Error('Nepavyko prisijungti su Google: ' + res.error.message)
+      if (res.error) throw new Error(L('Nepavyko prisijungti su Google: ', 'Could not sign in with Google: ') + res.error.message)
+    },
+    async sendEmailLink(email, opts) {
+      await ensureSession()
+      const emailRedirectTo = location.origin + location.pathname
+      const { data } = await sb.auth.getUser()
+      if (opts?.keepThisPhone && data.user?.is_anonymous) {
+        // Keep this phone's family: the email becomes this account's email once the link is opened.
+        const res = await sb.auth.updateUser({ email }, { emailRedirectTo })
+        if (!res.error) return
+        // That email already has its own account: sign in to it instead, as with Google.
+        if (!/already|registered|exists/i.test(res.error.message)) throw new Error(friendly(res.error.message))
+      }
+      const res = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo, shouldCreateUser: true } })
+      if (res.error) throw new Error(friendly(res.error.message))
     },
     async signOut() {
       await sb.auth.signOut()
@@ -76,7 +98,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     async joinFamily(code) {
       await ensureSession()
       const res = await sb.rpc('join_family', { p_code: code.trim().toUpperCase() })
-      if (res.error) throw new Error('Tokio šeimos kodo nėra.')
+      if (res.error) throw new Error(L('Tokio šeimos kodo nėra.', 'There is no family with this code.'))
       const family = res.data as Family
       localStorage.setItem(FAMILY_KEY, family.id)
       return family
@@ -84,7 +106,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     async deviceUserId() {
       await ensureSession()
       const { data } = await sb.auth.getUser()
-      if (!data.user) throw new Error('Nepavyko prisijungti.')
+      if (!data.user) throw new Error(L('Nepavyko prisijungti.', 'Could not sign in.'))
       return data.user.id
     },
     async leaveFamily() {

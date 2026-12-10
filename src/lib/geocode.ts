@@ -1,3 +1,4 @@
+import { L, lang } from './i18n'
 import type { Place } from './places'
 
 /**
@@ -9,9 +10,9 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   if (q.length < 3) return []
   const url =
     'https://nominatim.openstreetmap.org/search?' +
-    new URLSearchParams({ q, format: 'jsonv2', limit: '5', countrycodes: 'lt', 'accept-language': 'lt' })
+    new URLSearchParams({ q, format: 'jsonv2', limit: '5', countrycodes: 'lt', 'accept-language': lang() })
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new Error('Adresų paieška neveikia.')
+  if (!res.ok) throw new Error(L('Adresų paieška neveikia.', 'Address search is not working.'))
   const rows = (await res.json()) as { display_name: string; lat: string; lon: string; name?: string }[]
   return rows.map((r) => ({ name: shortName(r.display_name, r.name), lat: Number(r.lat), lng: Number(r.lon) }))
 }

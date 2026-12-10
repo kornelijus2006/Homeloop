@@ -1,3 +1,5 @@
+import { L, locale } from './i18n'
+
 /** Lithuanian accusative for first names: "paimti Gabiją", "paklausti Tėtį". Good enough for common endings. */
 export function accusative(name: string): string {
   const rules: [RegExp, string][] = [
@@ -31,7 +33,7 @@ export function genitive(name: string): string {
 }
 
 export function hhmm(iso: string | number): string {
-  return new Date(iso).toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 export function dayLabel(iso: string, now: number): string {
@@ -42,23 +44,23 @@ export function dayLabel(iso: string, now: number): string {
       new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) /
       86_400_000,
   )
-  if (diff === 0) return 'Šiandien'
-  if (diff === 1) return 'Rytoj'
-  if (diff === -1) return 'Vakar'
-  return d.toLocaleDateString('lt-LT', { weekday: 'long', month: 'long', day: 'numeric' })
+  if (diff === 0) return L('Šiandien', 'Today')
+  if (diff === 1) return L('Rytoj', 'Tomorrow')
+  if (diff === -1) return L('Vakar', 'Yesterday')
+  return d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })
 }
 
-/** "po 1 val. 5 min." / "prieš 3 min." */
+/** "po 1 val. 5 min." / "prieš 3 min." (in English "in 1 h 5 min" / "3 min ago") */
 export function relative(target: number, now: number): string {
   const min = Math.round((target - now) / 60_000)
   const abs = Math.abs(min)
   const h = Math.floor(abs / 60)
   const m = abs % 60
-  const txt = h ? `${h} val.${m ? ` ${m} min.` : ''}` : `${m} min.`
-  if (abs < 1) return 'dabar'
-  return min > 0 ? `po ${txt}` : `prieš ${txt}`
+  const txt = L(h ? `${h} val.${m ? ` ${m} min.` : ''}` : `${m} min.`, h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`)
+  if (abs < 1) return L('dabar', 'now')
+  return min > 0 ? L(`po ${txt}`, `in ${txt}`) : L(`prieš ${txt}`, `${txt} ago`)
 }
 
 export function km(n: number): string {
-  return n < 10 ? n.toFixed(1).replace('.', ',') + ' km' : Math.round(n) + ' km'
+  return n < 10 ? n.toFixed(1).replace('.', L(',', '.')) + ' km' : Math.round(n) + ' km'
 }

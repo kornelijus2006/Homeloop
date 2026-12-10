@@ -1,3 +1,4 @@
+import { L } from './lib/i18n'
 import { useEffect, useId, useState } from 'react'
 import { searchPlaces } from './lib/geocode'
 import type { PickupPlace } from './lib/places'
@@ -62,8 +63,8 @@ export function PlaceInput({ known, value, onChange }: Props) {
         aria-expanded={open && (options.length > 0 || !!asTyped)}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-label="Iš kur? Įrašyk adresą arba vietą"
-        placeholder="Įrašyk adresą, pvz. Žirmūnų g. 21"
+        aria-label={L('Iš kur? Įrašyk adresą arba vietą', 'From where? Type an address or place')}
+        placeholder={L('Įrašyk adresą, pvz. Žirmūnų g. 21', 'Type an address, e.g. Žirmūnų g. 21')}
         value={text}
         autoComplete="off"
         onFocus={() => setOpen(true)}
@@ -78,7 +79,7 @@ export function PlaceInput({ known, value, onChange }: Props) {
           {asTyped && (
             <li role="option" aria-selected={false} className="as-typed">
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(asTyped)}>
-                Naudoti taip, kaip parašyta: <b>„{asTyped.name}“</b>
+                {L('Naudoti taip, kaip parašyta:', 'Use as typed:')} <b>{L(`„${asTyped.name}“`, `“${asTyped.name}”`)}</b>
               </button>
             </li>
           )}
@@ -94,13 +95,16 @@ export function PlaceInput({ known, value, onChange }: Props) {
       <p className="muted small hint" aria-live="polite">
         {value
           ? value.lat == null
-            ? 'Vieta be adreso: valandą prieš Homeloop paklaus visų suaugusiųjų iš karto.'
-            : 'Vieta pasirinkta.'
+            ? L('Vieta be adreso: valandą prieš Homeloop paklaus visų suaugusiųjų iš karto.', 'No address: an hour before, Homeloop will ask all adults at once.')
+            : L('Vieta pasirinkta.', 'Place picked.')
           : state === 'searching'
-            ? 'Ieškoma…'
+            ? L('Ieškoma…', 'Searching…')
             : state === 'error'
-              ? 'Adresų paieška dabar neveikia. Pasirink iš sąrašo.'
-              : 'Įrašyk adresą, kad Homeloop žinotų, kas arčiausiai, arba tiesiog vietą, pvz. „Močiutės namai“.'}
+              ? L('Adresų paieška dabar neveikia. Pasirink iš sąrašo.', 'Address search is not working right now. Pick from the list.')
+              : L(
+                  'Įrašyk adresą, kad Homeloop žinotų, kas arčiausiai, arba tiesiog vietą, pvz. „Močiutės namai“.',
+                  'Type an address so Homeloop knows who is nearest, or just a place, e.g. “Grandma\'s house”.',
+                )}
       </p>
     </div>
   )

@@ -1,3 +1,4 @@
+import { L } from './i18n'
 // Read once, as the app starts: Supabase tidies the address bar, so the error would be gone later.
 const raw = new URLSearchParams(
   typeof location === 'undefined' ? '' : location.search + '&' + location.hash.replace(/^#/, ''),
@@ -16,7 +17,7 @@ export function takeGoogleError(): string | null {
 
 export function googleErrorText(code: string, description: string | null): string {
   if (code === 'bad_oauth_state' || /expired/i.test(description ?? ''))
-    return 'Prisijungimo langas buvo atidarytas per seniai. Spausk „Prisijungti su Google“ dar kartą.'
-  if (code === 'access_denied') return 'Prisijungimas su Google atšauktas.'
-  return 'Nepavyko prisijungti su Google' + (description ? ': ' + description : '.')
+    return L('Prisijungimo langas buvo atidarytas per seniai. Spausk „Prisijungti su Google“ dar kartą.', 'The sign-in window was open too long. Tap “Sign in with Google” again.')
+  if (code === 'access_denied') return L('Prisijungimas su Google atšauktas.', 'Google sign-in was cancelled.')
+  return L('Nepavyko prisijungti su Google', 'Could not sign in with Google') + (description ? ': ' + description : '.')
 }

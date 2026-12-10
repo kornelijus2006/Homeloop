@@ -1,4 +1,31 @@
+import { setLang, useLang, type Lang } from './lib/i18n'
 import type { Member } from './lib/types'
+
+const LANGS: { id: Lang; label: string }[] = [
+  { id: 'lt', label: 'Lietuvių' },
+  { id: 'en', label: 'English' },
+]
+
+/** Language switch. Each option is written in its own language, so anyone can find theirs. */
+export function LangPick({ className }: { className?: string }) {
+  const current = useLang()
+  return (
+    <div className={'lang-pick' + (className ? ' ' + className : '')} role="group" aria-label="Kalba / Language">
+      {LANGS.map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          lang={l.id}
+          className={current === l.id ? 'on' : ''}
+          aria-pressed={current === l.id}
+          onClick={() => setLang(l.id)}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function Avatar({ m, size }: { m: Pick<Member, 'name' | 'color'>; size?: 'lg' }) {
   return (

@@ -1,9 +1,10 @@
+import { both, L, lang } from './lib/i18n'
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
 import { ANSWER_TIMEOUT_MIN, ASK_BEFORE_MIN, claim, decline, etaMinutes, hasPlace, isAskedNow, needsReminder, rankParents } from './lib/escalation'
 import { accusative, dayLabel, genitive, hhmm, km, relative } from './lib/format'
-import { PICKUP_PLACES, type PickupPlace } from './lib/places'
+import { pickupPlaces, type PickupPlace } from './lib/places'
 import { PlaceInput } from './PlaceInput'
 import type { Member, Pickup } from './lib/types'
 import { Avatar } from './ui'
@@ -30,10 +31,12 @@ export function Pickups({ snap, me, now }: Props) {
 
   return (
     <>
-      <h2 className="screen">{me.role === 'parent' ? 'Kas paims?' : 'Kas mane paims?'}</h2>
+      <h2 className="screen">{me.role === 'parent' ? L('Kas paims?', 'Who picks up?') : L('Kas mane paims?', 'Who picks me up?')}</h2>
       {visible.length === 0 && (
         <div className="empty">
-          {me.role === 'parent' ? 'Paėmimų dar nėra. Pridėkite pirmą.' : 'Šiandien tavęs paimti nereikia.'}
+          {me.role === 'parent'
+            ? L('Paėmimų dar nėra. Pridėkite pirmą.', 'No pickups yet. Add the first one.')
+            : L('Šiandien tavęs paimti nereikia.', "You don't need picking up today.")}
         </div>
       )}
       {[...groups].map(([day, list]) => (
@@ -49,7 +52,7 @@ export function Pickups({ snap, me, now }: Props) {
         <AddPickup snap={snap} me={me} now={now} onDone={() => setAdding(false)} />
       ) : (
         <button className="btn wide" onClick={() => setAdding(true)}>
-          {me.role === 'parent' ? 'Pridėti paėmimą' : 'Paprašyti, kad paimtų'}
+          {me.role === 'parent' ? L('Pridėti paėmimą', 'Add a pickup') : L('Paprašyti, kad paimtų', 'Ask to be picked up')}
         </button>
       )}
 
@@ -62,23 +65,24 @@ function statusLine(p: Pickup, snap: Snapshot, me: Member, now: number): string 
   const due = Date.parse(p.pickup_at)
   switch (p.status) {
     case 'claimed':
-      return p.claimed_by === me.id ? 'Paimsi tu' : `Paims ${name(p.claimed_by)}`
+      return p.claimed_by === me.id ? L('Paimsi tu', "You're picking up") : L(`Paims ${name(p.claimed_by)}`, `${name(p.claimed_by)} picks up`)
     case 'done':
-      return `Paimta (${name(p.claimed_by)})`
+      return L(`Paimta (${name(p.claimed_by)})`, `Picked up (${name(p.claimed_by)})`)
     case 'nobody':
-      return 'Niekas nepaims!'
+      return L('Niekas nepaims!', 'Nobody will pick up!')
     case 'asking': {
       if (!hasPlace(p)) {
         const waiting = rankParents(snap.members, p).filter((r) => !p.declined.includes(r.member.id)).length
-        return `Klausiame visų suaugusiųjų… (laukiame ${waiting})`
+        return L(`Klausiame visų suaugusiųjų… (laukiame ${waiting})`, `Asking all adults… (waiting for ${waiting})`)
       }
       const left = Math.max(0, ANSWER_TIMEOUT_MIN - Math.floor((now - Date.parse(p.asked_at ?? '')) / 60_000))
+      if (lang() === 'en') return `Asking ${p.asked_member === me.id ? 'you' : name(p.asked_member)}… (${left} min left)`
       const who = p.asked_member === me.id ? 'tavęs' : genitive(name(p.asked_member))
       return `Klausiame ${who}… (dar ${left} min.)`
     }
     default: {
       const askAt = due - ASK_BEFORE_MIN * 60_000
-      return `Niekas neprisiėmė. Homeloop klaus ${relative(askAt, now)}`
+      return L(`Niekas neprisiėmė. Homeloop klaus ${relative(askAt, now)}`, `Nobody has taken it. Homeloop will ask ${relative(askAt, now)}`)
     }
   }
 }
@@ -88,7 +92,7 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
   const ranked = rankParents(snap.members, p)
   // Only adults pick up, and nobody picks up themselves.
   const isAdult = me.role === 'parent' && p.child_id !== me.id
-  const childName = child?.name ?? 'Vaikas'
+  const childName = child?.name ?? L('Vaikas', 'Child')
 
   async function act(patch: Partial<Pickup>, text: string, kind: 'claim' | 'info' | 'ask' | 'alert') {
     setBusy(true)
@@ -115,7 +119,7 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
       </div>
 
       {(p.status === 'open' || p.status === 'asking' || p.status === 'nobody') && (
-        <div className="chain" aria-label="Klausimo eilė: nuo arčiausio">
+        <div className="chain" aria-label={L('Klausimo eilė: nuo arčiausio', 'Who gets asked, nearest first')}>
           {ranked.map(({ member, km: dist }) => {
             const cls = p.declined.includes(member.id) ? 'no' : p.asked_member === member.id ? 'now' : ''
             return (
@@ -135,9 +139,15 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
             <button
               className="btn go"
               disabled={busy}
-              onClick={() => act(claim(me.id, now), `${me.name} paims ${accusative(childName)} ${hhmm(p.pickup_at)}.`, 'claim')}
+              onClick={() =>
+                act(
+                  claim(me.id, now),
+                  both(`${me.name} paims ${accusative(childName)} ${hhmm(p.pickup_at)}.`, `${me.name} will pick up ${childName} at ${hhmm(p.pickup_at)}.`),
+                  'claim',
+                )
+              }
             >
-              Aš paimsiu
+              {L('Aš paimsiu', "I'll pick up")}
             </button>
           )}
           {p.status === 'claimed' && p.claimed_by === me.id && (
@@ -145,9 +155,9 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
               <button
                 className="btn go"
                 disabled={busy}
-                onClick={() => act({ status: 'done' }, `${childName} paimta, ${hhmm(now)}.`, 'info')}
+                onClick={() => act({ status: 'done' }, both(`${childName} paimta, ${hhmm(now)}.`, `${childName} picked up, ${hhmm(now)}.`), 'info')}
               >
-                Paimta
+                {L('Paimta', 'Picked up')}
               </button>
               <button
                 className="btn quiet"
@@ -155,12 +165,12 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
                 onClick={() =>
                   act(
                     decline({ ...p, status: 'open', asked_member: null }, me.id, snap.members, now),
-                    `${me.name} nebegalės paimti ${genitive(childName)}. Ieškome kito.`,
+                    both(`${me.name} nebegalės paimti ${genitive(childName)}. Ieškome kito.`, `${me.name} can't pick up ${childName} after all. Looking for someone else.`),
                     'alert',
                   )
                 }
               >
-                Nebegalėsiu
+                {L('Nebegalėsiu', "I can't anymore")}
               </button>
             </>
           )}
@@ -170,10 +180,14 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
               disabled={busy}
               onClick={async () => {
                 await backend.deletePickup(p.id)
-                await backend.log(snap.family.id, 'info', `${me.name} ištrynė paėmimą: ${childName}, ${hhmm(p.pickup_at)}.`)
+                await backend.log(
+                  snap.family.id,
+                  'info',
+                  both(`${me.name} ištrynė paėmimą: ${childName}, ${hhmm(p.pickup_at)}.`, `${me.name} deleted a pickup: ${childName}, ${hhmm(p.pickup_at)}.`),
+                )
               }}
             >
-              Ištrinti
+              {L('Ištrinti', 'Delete')}
             </button>
           )}
         </div>
@@ -202,14 +216,14 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
   for (const p of [...snap.pickups].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     if (!known.some((k) => k.name === p.place_name)) known.push({ name: p.place_name, lat: p.place_lat, lng: p.place_lng })
   }
-  for (const p of PICKUP_PLACES) if (!known.some((k) => k.name === p.name)) known.push(p)
+  for (const p of pickupPlaces()) if (!known.some((k) => k.name === p.name)) known.push(p)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (!place) return setError('Pasirink vietą iš sąrašo arba spausk „Naudoti taip, kaip parašyta“.')
+    if (!place) return setError(L('Pasirink vietą iš sąrašo arba spausk „Naudoti taip, kaip parašyta“.', 'Pick a place from the list or tap “Use as typed”.'))
     const at = new Date(`${date}T${time}`)
-    if (Number.isNaN(at.getTime())) return setError('Patikrink datą ir laiką.')
-    if (at.getTime() < now - 5 * 60_000) return setError('Šis laikas jau praėjo. Pasirink vėlesnį.')
+    if (Number.isNaN(at.getTime())) return setError(L('Patikrink datą ir laiką.', 'Check the date and time.'))
+    if (at.getTime() < now - 5 * 60_000) return setError(L('Šis laikas jau praėjo. Pasirink vėlesnį.', 'That time has passed. Pick a later one.'))
     await backend.addPickup(snap.family.id, {
       child_id: childId,
       place_name: place.name,
@@ -218,13 +232,16 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
       pickup_at: at.toISOString(),
     })
     const person = snap.members.find((k) => k.id === childId)
-    const when = `${dayLabel(at.toISOString(), now).toLowerCase()} ${time}`
+    // The feed keeps both languages, so the day is spelled out in both.
+    const dayNo = Math.round((new Date(`${date}T00:00`).getTime() - new Date(isoDay(now) + 'T00:00').getTime()) / 86_400_000)
+    const whenLt = `${dayNo === 0 ? 'šiandien' : dayNo === 1 ? 'rytoj' : date.slice(5).replace('-', '.')} ${time}`
+    const whenEn = `${dayNo === 0 ? 'today' : dayNo === 1 ? 'tomorrow' : `${date.slice(8)}/${date.slice(5, 7)}`} ${time}`
     await backend.log(
       snap.family.id,
       'info',
       me.role === 'child'
-        ? `${me.name} prašo paimti: ${place.name}, ${when}.`
-        : `${me.name} pridėjo paėmimą: ${person?.name}, ${place.name}, ${when}.`,
+        ? both(`${me.name} prašo paimti: ${place.name}, ${whenLt}.`, `${me.name} asks to be picked up: ${place.name}, ${whenEn}.`)
+        : both(`${me.name} pridėjo paėmimą: ${person?.name}, ${place.name}, ${whenLt}.`, `${me.name} added a pickup: ${person?.name}, ${place.name}, ${whenEn}.`),
     )
     onDone()
   }
@@ -233,10 +250,10 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
     <form className="panel" onSubmit={save}>
       {me.role === 'parent' && (
         <label className="field">
-          Ką paimti?
+          {L('Ką paimti?', 'Who to pick up?')}
           <select value={childId} onChange={(e) => setChildId(e.target.value)}>
             {kids.length > 0 && (
-              <optgroup label="Vaikai">
+              <optgroup label={L('Vaikai', 'Children')}>
                 {kids.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.name}
@@ -244,11 +261,11 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
                 ))}
               </optgroup>
             )}
-            <optgroup label="Suaugę">
+            <optgroup label={L('Suaugę', 'Adults')}>
               {adults.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.name}
-                  {k.id === me.id ? ' (aš)' : ''}
+                  {k.id === me.id ? L(' (aš)', ' (me)') : ''}
                 </option>
               ))}
             </optgroup>
@@ -256,7 +273,7 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
         </label>
       )}
       <div className="field">
-        <span aria-hidden="true">Iš kur?</span>
+        <span aria-hidden="true">{L('Iš kur?', 'From where?')}</span>
         <PlaceInput
           known={known}
           value={place}
@@ -268,11 +285,11 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
       </div>
       <div className="row">
         <label className="field">
-          Diena
+          {L('Diena', 'Day')}
           <input type="date" value={date} min={isoDay(now)} onChange={(e) => setDate(e.target.value)} required />
         </label>
         <label className="field">
-          Laikas
+          {L('Laikas', 'Time')}
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
       </div>
@@ -283,9 +300,9 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
       )}
       <div className="row">
         <button type="button" className="btn quiet" onClick={onDone}>
-          Atšaukti
+          {L('Atšaukti', 'Cancel')}
         </button>
-        <button className="btn">{me.role === 'child' ? 'Prašyti paimti' : 'Pridėti'}</button>
+        <button className="btn">{me.role === 'child' ? L('Prašyti paimti', 'Ask for pickup') : L('Pridėti', 'Add')}</button>
       </div>
     </form>
   )
@@ -312,7 +329,7 @@ export function AskSheet({ snap, me, now }: Props) {
   const [dismissed, setDismissed] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   if (me.role !== 'parent') return null
-  const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? 'Vaikas'
+  const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? L('Vaikas', 'Child')
 
   const asked = snap.pickups.find((p) => isAskedNow(p, snap.members, me.id))
   const alarm = snap.pickups.find(
@@ -332,9 +349,14 @@ export function AskSheet({ snap, me, now }: Props) {
           <p>
             <b>{hhmm(reminder.pickup_at)}</b> · {relative(Date.parse(reminder.pickup_at), now)}
           </p>
-          <h2 id="remind-title">Nepamiršk: paimti {accusative(who)}</h2>
+          <h2 id="remind-title">{L(`Nepamiršk: paimti ${accusative(who)}`, `Don't forget: pick up ${who}`)}</h2>
           <p>{reminder.place_name}</p>
-          <div className="why">Tu sutikai paimti. Jei nebegali, spausk „Nebegalėsiu“, ir Homeloop paklaus kito.</div>
+          <div className="why">
+            {L(
+              'Tu sutikai paimti. Jei nebegali, spausk „Nebegalėsiu“, ir Homeloop paklaus kito.',
+              "You agreed to pick up. If you can't anymore, tap “I can't anymore” and Homeloop will ask someone else.",
+            )}
+          </div>
           <div className="row">
             <button
               className="btn quiet"
@@ -346,15 +368,20 @@ export function AskSheet({ snap, me, now }: Props) {
                   reminder.version,
                   decline({ ...reminder, status: 'open', asked_member: null }, me.id, snap.members, now),
                 )
-                if (ok) await backend.log(snap.family.id, 'alert', `${me.name} nebegalės paimti ${genitive(who)}. Ieškome kito.`)
+                if (ok)
+                  await backend.log(
+                    snap.family.id,
+                    'alert',
+                    both(`${me.name} nebegalės paimti ${genitive(who)}. Ieškome kito.`, `${me.name} can't pick up ${who} after all. Looking for someone else.`),
+                  )
                 setBusy(false)
                 close()
               }}
             >
-              Nebegalėsiu
+              {L('Nebegalėsiu', "I can't anymore")}
             </button>
             <button className="btn" onClick={close}>
-              Gerai, paimsiu
+              {L('Gerai, paimsiu', "OK, I'll pick up")}
             </button>
           </div>
         </div>
@@ -379,8 +406,8 @@ export function AskSheet({ snap, me, now }: Props) {
         snap.family.id,
         yes ? 'claim' : 'ask',
         yes
-          ? `${me.name} paims ${accusative(child)} ${hhmm(p.pickup_at)}.`
-          : `${me.name} negali paimti ${genitive(child)}.`,
+          ? both(`${me.name} paims ${accusative(child)} ${hhmm(p.pickup_at)}.`, `${me.name} will pick up ${child} at ${hhmm(p.pickup_at)}.`)
+          : both(`${me.name} negali paimti ${genitive(child)}.`, `${me.name} can't pick up ${child}.`),
       )
     }
     setBusy(false)
@@ -393,25 +420,32 @@ export function AskSheet({ snap, me, now }: Props) {
           <p>
             <b>{hhmm(p.pickup_at)}</b> · {relative(Date.parse(p.pickup_at), now)}
           </p>
-          <h2 id="ask-title">Ar gali paimti {accusative(child)}?</h2>
+          <h2 id="ask-title">{L(`Ar gali paimti ${accusative(child)}?`, `Can you pick up ${child}?`)}</h2>
           <p>{p.place_name}</p>
           <div className="why">
             {hasPlace(p) ? (
               <>
-                {nearest ? 'Klausiame tavęs, nes esi arčiausiai' : 'Arčiau esantys negali, todėl klausiame tavęs'}
-                {mine?.km != null ? `: ${km(mine.km)}, apie ${etaMinutes(mine.km)} min. kelio.` : '.'}{' '}
-                Jei neatsakysi per {left} min., klausime kito.
+                {nearest
+                  ? L('Klausiame tavęs, nes esi arčiausiai', "We're asking you because you're nearest")
+                  : L('Arčiau esantys negali, todėl klausiame tavęs', "Those nearer can't, so we're asking you")}
+                {mine?.km != null
+                  ? L(`: ${km(mine.km)}, apie ${etaMinutes(mine.km)} min. kelio.`, `: ${km(mine.km)}, about ${etaMinutes(mine.km)} min away.`)
+                  : '.'}{' '}
+                {L(`Jei neatsakysi per ${left} min., klausime kito.`, `If you don't answer within ${left} min, we'll ask someone else.`)}
               </>
             ) : (
-              'Ši vieta be adreso, todėl klausiame visų suaugusiųjų iš karto. Kas pirmas atsakys „Taip“, tas ir paims.'
+              L(
+                'Ši vieta be adreso, todėl klausiame visų suaugusiųjų iš karto. Kas pirmas atsakys „Taip“, tas ir paims.',
+                'This place has no address, so we ask all adults at once. Whoever says “Yes” first picks up.',
+              )
             )}
           </div>
           <div className="row">
             <button className="btn quiet" disabled={busy} onClick={() => answer(false)}>
-              Negaliu
+              {L('Negaliu', "I can't")}
             </button>
             <button className="btn" disabled={busy} onClick={() => answer(true)}>
-              Taip, paimsiu
+              {L('Taip, paimsiu', "Yes, I'll pick up")}
             </button>
           </div>
         </div>
@@ -425,14 +459,16 @@ export function AskSheet({ snap, me, now }: Props) {
         <p>
           <b>{hhmm(p.pickup_at)}</b> · {p.place_name}
         </p>
-        <h2 id="alarm-title">Niekas nepaims {genitive(child)}!</h2>
-        <div className="why">Visi suaugę atsisakė arba neatsakė. Susiskambinkite arba paimkite patys.</div>
+        <h2 id="alarm-title">{L(`Niekas nepaims ${genitive(child)}!`, `Nobody will pick up ${child}!`)}</h2>
+        <div className="why">
+          {L('Visi suaugę atsisakė arba neatsakė. Susiskambinkite arba paimkite patys.', "All adults said no or didn't answer. Call each other or pick up yourself.")}
+        </div>
         <div className="row">
           <button className="btn quiet" style={{ color: 'var(--ink)' }} onClick={() => setDismissed([...dismissed, p.id])}>
-            Supratau
+            {L('Supratau', 'Got it')}
           </button>
           <button className="btn" disabled={busy} onClick={() => answer(true)}>
-            Aš paimsiu
+            {L('Aš paimsiu', "I'll pick up")}
           </button>
         </div>
       </div>

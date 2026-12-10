@@ -1,3 +1,4 @@
+import { both, L } from './lib/i18n'
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { fairAssign, isDone, isPending, load } from './lib/chores'
@@ -7,7 +8,9 @@ import type { Chore, Member, Repeat } from './lib/types'
 import { icons } from './ui'
 import { Pocket } from './Pocket'
 
-const REPEAT: Record<Repeat, string> = { none: 'vieną kartą', daily: 'kasdien', weekly: 'kas savaitę' }
+const repeatText = (r: Repeat) =>
+  ({ none: L('vieną kartą', 'once'), daily: L('kasdien', 'daily'), weekly: L('kas savaitę', 'weekly') })[r]
+const pts = (n: number) => L(`${n} tšk.`, `${n} pts`)
 
 interface Props {
   snap: Snapshot
@@ -36,17 +39,17 @@ export function Chores({ snap, me, now }: Props) {
     const plan = fairAssign(snap.chores, pool, now)
     for (const [choreId, memberId] of plan) await backend.updateChore(choreId, { assignee: memberId })
     const lines = [...plan].map(([c, m]) => `${name(m)} – ${snap.chores.find((x) => x.id === c)?.title.toLowerCase()}`)
-    await backend.log(snap.family.id, 'info', `Homeloop paskirstė darbus: ${lines.join(', ')}.`)
+    await backend.log(snap.family.id, 'info', both(`Homeloop paskirstė darbus: ${lines.join(', ')}.`, `Homeloop shared out chores: ${lines.join(', ')}.`))
   }
 
   return (
     <>
-      <h2 className="screen">Darbai</h2>
+      <h2 className="screen">{L('Darbai', 'Chores')}</h2>
 
       {isParent && toCheck.length > 0 && (
         <section className="to-check" aria-labelledby="to-check">
           <h3 className="group" id="to-check">
-            Laukia patvirtinimo
+            {L('Laukia patvirtinimo', 'Waiting for approval')}
           </h3>
           {toCheck.map((c) => (
             <CheckRow key={c.id} c={c} snap={snap} me={me} now={now} />
@@ -59,50 +62,58 @@ export function Chores({ snap, me, now }: Props) {
       {isParent && nobody.length > 0 && (
         <div className="panel fair">
           <p style={{ margin: 0 }}>
-            <b>{nobody.length} {nobody.length === 1 ? 'darbas' : 'darbai'} be atsakingo.</b> Homeloop paskirstys juos tam, kas
-            dabar turi mažiausiai darbų.
+            <b>
+              {L(
+                `${nobody.length} ${nobody.length === 1 ? 'darbas' : 'darbai'} be atsakingo.`,
+                `${nobody.length} ${nobody.length === 1 ? 'chore has' : 'chores have'} nobody assigned.`,
+              )}
+            </b>{' '}
+            {L('Homeloop paskirstys juos tam, kas dabar turi mažiausiai darbų.', 'Homeloop will give them to whoever has the fewest chores now.')}
           </p>
           <div className="row" style={{ marginTop: 12 }}>
-            <select aria-label="Tarp ko skirstyti" value={kidsOnly ? 'kids' : 'all'} onChange={(e) => setKidsOnly(e.target.value === 'kids')}>
-              <option value="all">Visiems</option>
-              <option value="kids">Tik vaikams</option>
+            <select aria-label={L('Tarp ko skirstyti', 'Share among')} value={kidsOnly ? 'kids' : 'all'} onChange={(e) => setKidsOnly(e.target.value === 'kids')}>
+              <option value="all">{L('Visiems', 'Everyone')}</option>
+              <option value="kids">{L('Tik vaikams', 'Kids only')}</option>
             </select>
             <button className="btn" onClick={share}>
-              Paskirstyti teisingai
+              {L('Paskirstyti teisingai', 'Share out fairly')}
             </button>
           </div>
         </div>
       )}
 
-      {mine.length > 0 && <h3 className="group">Mano darbai</h3>}
+      {mine.length > 0 && <h3 className="group">{L('Mano darbai', 'My chores')}</h3>}
       {mine.map((c) => (
         <ChoreRow key={c.id} c={c} snap={snap} me={me} now={now} />
       ))}
-      {nobody.length > 0 && <h3 className="group">Niekam nepaskirta</h3>}
+      {nobody.length > 0 && <h3 className="group">{L('Niekam nepaskirta', 'Not assigned')}</h3>}
       {nobody.map((c) => (
         <ChoreRow key={c.id} c={c} snap={snap} me={me} now={now} />
       ))}
-      {others.length > 0 && <h3 className="group">Kitų darbai</h3>}
+      {others.length > 0 && <h3 className="group">{L('Kitų darbai', "Others' chores")}</h3>}
       {others.map((c) => (
         <ChoreRow key={c.id} c={c} snap={snap} me={me} now={now} />
       ))}
-      {open.length === 0 && <div className="empty">Visi darbai atlikti.</div>}
+      {open.length === 0 && <div className="empty">{L('Visi darbai atlikti.', 'All chores are done.')}</div>}
 
       {isParent &&
         (adding ? (
           <AddChore snap={snap} me={me} onDone={() => setAdding(false)} />
         ) : (
           <button className="btn wide" style={{ marginTop: 12 }} onClick={() => setAdding(true)}>
-            Pridėti darbą
+            {L('Pridėti darbą', 'Add a chore')}
           </button>
         ))}
 
-      {done.length > 0 && <h3 className="group">Atlikta</h3>}
+      {done.length > 0 && <h3 className="group">{L('Atlikta', 'Done')}</h3>}
       {done.map((c) => (
         <ChoreRow key={c.id} c={c} snap={snap} me={me} now={now} />
       ))}
       <p className="muted small" style={{ marginTop: 16 }}>
-        Kasdieniai darbai sugrįžta kitą rytą, savaitiniai – pirmadienį. Dabar daugiausiai neatliktų darbų turi{' '}
+        {L(
+          'Kasdieniai darbai sugrįžta kitą rytą, savaitiniai – pirmadienį. Dabar daugiausiai neatliktų darbų turi',
+          'Daily chores come back the next morning, weekly ones on Monday. Most unfinished chores right now:',
+        )}{' '}
         {name([...work].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null) || '–'}.
       </p>
     </>
@@ -130,7 +141,11 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
         return
       }
       await backend.updateChore(c.id, { pending_by: me.id, pending_at: new Date(now).toISOString(), assignee: c.assignee ?? me.id })
-      await backend.log(snap.family.id, 'ask', `${me.name} sako, kad atliko: ${c.title.toLowerCase()}. Patikrinkite ir patvirtinkite.`)
+      await backend.log(
+        snap.family.id,
+        'ask',
+        both(`${me.name} sako, kad atliko: ${c.title.toLowerCase()}. Patikrinkite ir patvirtinkite.`, `${me.name} says they did: ${c.title.toLowerCase()}. Please check and approve.`),
+      )
       return
     }
     // An adult ticking it: done at once (for their own chore, or a child's chore they checked themselves).
@@ -139,7 +154,7 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
       done_at: new Date(now).toISOString(), done_by: who, assignee: who, pending_by: null, pending_at: null,
     })
     await backend.addPoints(who, c.points)
-    await backend.log(snap.family.id, 'info', `${name(who)} atliko: ${c.title.toLowerCase()} (+${c.points} tšk.).`)
+    await backend.log(snap.family.id, 'info', both(`${name(who)} atliko: ${c.title.toLowerCase()} (+${c.points} tšk.).`, `${name(who)} did: ${c.title.toLowerCase()} (+${c.points} pts).`))
   }
 
   return (
@@ -148,7 +163,13 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
         className="check"
         aria-pressed={done || pending}
         disabled={done && isChild}
-        aria-label={done ? `Neatlikta: ${c.title}` : pending ? `Atšaukti: ${c.title}` : `Atlikta: ${c.title}`}
+        aria-label={
+          done
+            ? L(`Neatlikta: ${c.title}`, `Not done: ${c.title}`)
+            : pending
+              ? L(`Atšaukti: ${c.title}`, `Undo: ${c.title}`)
+              : L(`Atlikta: ${c.title}`, `Done: ${c.title}`)
+        }
         onClick={toggle}
       >
         {(done || pending) && icons.check}
@@ -157,10 +178,11 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
         <b>{c.title}</b>
         <small>
           {pending ? (
-            <span className="wait">Laukia tėvų patvirtinimo</span>
+            <span className="wait">{L('Laukia tėvų patvirtinimo', 'Waiting for a parent to approve')}</span>
           ) : (
             <>
-              {REPEAT[c.repeat]} · {c.points} tšk.{done && c.done_by ? ` · atliko ${name(c.done_by)}` : ''}
+              {repeatText(c.repeat)} · {pts(c.points)}
+              {done && c.done_by ? L(` · atliko ${name(c.done_by)}`, ` · done by ${name(c.done_by)}`) : ''}
             </>
           )}
         </small>
@@ -168,11 +190,11 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
       {!done && !pending && !isChild && (
         <select
           className="assignee"
-          aria-label={`Kas atsakingas: ${c.title}`}
+          aria-label={L(`Kas atsakingas: ${c.title}`, `Who does it: ${c.title}`)}
           value={c.assignee ?? ''}
           onChange={(e) => backend.updateChore(c.id, { assignee: e.target.value || null })}
         >
-          <option value="">Niekas</option>
+          <option value="">{L('Niekas', 'Nobody')}</option>
           {snap.members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
@@ -181,7 +203,7 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
         </select>
       )}
       {me.role === 'parent' && (
-        <button className="x" aria-label={`Ištrinti: ${c.title}`} onClick={() => backend.deleteChore(c.id)}>
+        <button className="x" aria-label={L(`Ištrinti: ${c.title}`, `Delete: ${c.title}`)} onClick={() => backend.deleteChore(c.id)}>
           ×
         </button>
       )}
@@ -203,25 +225,25 @@ function AddChore({ snap, me, onDone }: { snap: Snapshot; me: Member; onDone: ()
         e.preventDefault()
         if (!title.trim()) return
         await backend.addChore(snap.family.id, { title: title.trim(), points, repeat, assignee: assignee || null })
-        await backend.log(snap.family.id, 'info', `${me.name} pridėjo darbą: ${title.trim().toLowerCase()}.`)
+        await backend.log(snap.family.id, 'info', both(`${me.name} pridėjo darbą: ${title.trim().toLowerCase()}.`, `${me.name} added a chore: ${title.trim().toLowerCase()}.`))
         onDone()
       }}
     >
       <label className="field">
-        Ką reikia padaryti?
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="pvz. Išnešti šiukšles" autoFocus required />
+        {L('Ką reikia padaryti?', 'What needs doing?')}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L('pvz. Išnešti šiukšles', 'e.g. Take out the trash')} autoFocus required />
       </label>
       <div className="row">
         <label className="field">
-          Kaip dažnai?
+          {L('Kaip dažnai?', 'How often?')}
           <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
-            <option value="none">Vieną kartą</option>
-            <option value="daily">Kasdien</option>
-            <option value="weekly">Kas savaitę</option>
+            <option value="none">{L('Vieną kartą', 'Once')}</option>
+            <option value="daily">{L('Kasdien', 'Daily')}</option>
+            <option value="weekly">{L('Kas savaitę', 'Weekly')}</option>
           </select>
         </label>
         <label className="field">
-          Taškai
+          {L('Taškai', 'Points')}
           <select value={points} onChange={(e) => setPoints(Number(e.target.value))}>
             <option value={5}>5</option>
             <option value={10}>10</option>
@@ -230,9 +252,9 @@ function AddChore({ snap, me, onDone }: { snap: Snapshot; me: Member; onDone: ()
         </label>
       </div>
       <label className="field">
-        Kas atsakingas?
+        {L('Kas atsakingas?', 'Who does it?')}
         <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-          <option value="">Niekas (paskirstys Homeloop)</option>
+          <option value="">{L('Niekas (paskirstys Homeloop)', 'Nobody (Homeloop will assign)')}</option>
           {snap.members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
@@ -242,9 +264,9 @@ function AddChore({ snap, me, onDone }: { snap: Snapshot; me: Member; onDone: ()
       </label>
       <div className="row">
         <button type="button" className="btn quiet" onClick={onDone}>
-          Atšaukti
+          {L('Atšaukti', 'Cancel')}
         </button>
-        <button className="btn">Pridėti</button>
+        <button className="btn">{L('Pridėti', 'Add')}</button>
       </div>
     </form>
   )
@@ -268,8 +290,8 @@ function CheckRow({ c, snap, me, now }: Props & { c: Chore }) {
         snap.family.id,
         'info',
         ok
-          ? `${me.name} patvirtino: ${who} – ${c.title.toLowerCase()} (+${c.points} tšk.).`
-          : `${me.name}: ${c.title.toLowerCase()} dar neatlikta. ${who}, pabaik.`,
+          ? both(`${me.name} patvirtino: ${who} – ${c.title.toLowerCase()} (+${c.points} tšk.).`, `${me.name} approved: ${who} – ${c.title.toLowerCase()} (+${c.points} pts).`)
+          : both(`${me.name}: ${c.title.toLowerCase()} dar neatlikta. ${who}, pabaik.`, `${me.name}: ${c.title.toLowerCase()} isn't done yet. ${who}, please finish.`),
       )
     }
     setBusy(false)
@@ -280,14 +302,14 @@ function CheckRow({ c, snap, me, now }: Props & { c: Chore }) {
       <span className="name">
         <b>{c.title}</b>
         <small>
-          {who} sako: atlikta {c.pending_at ? relative(Date.parse(c.pending_at), now) : ''} · +{c.points} tšk.
+          {who} {L('sako: atlikta', 'says done')} {c.pending_at ? relative(Date.parse(c.pending_at), now) : ''} · +{pts(c.points)}
         </small>
       </span>
       <button className="btn quiet sm" disabled={busy} onClick={() => settle(false)}>
-        Neatlikta
+        {L('Neatlikta', 'Not done')}
       </button>
       <button className="btn go sm" disabled={busy} onClick={() => settle(true)}>
-        Patvirtinti
+        {L('Patvirtinti', 'Approve')}
       </button>
     </div>
   )

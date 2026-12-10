@@ -444,3 +444,15 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .suggest .as-typed button { border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
 .btn.google { background: #fff; color: var(--ink); border: 1.5px solid var(--line); display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .panel.google-note { border: 2px solid var(--asking); }
+
+/* Language switch */
+.lang-pick { display: inline-flex; background: var(--card); border: 1.5px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.lang-pick button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); padding: 6px 14px; border-radius: 999px; cursor: pointer; min-height: 36px; }
+.lang-pick button.on { background: var(--ink); color: #fff; }
+.lang-pick button:focus-visible { outline: 3px solid var(--asking); outline-offset: 1px; }
+.welcome .lang-pick { align-self: flex-end; margin-bottom: -6px; }
+
+/* Email sign-in */
+.email-form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.email-sent { margin-top: 10px; padding: 12px 14px; border-radius: var(--r-lg); background: #eef6f1; border: 1.5px solid #b8ecd7; }
+.panel.account .btn + .btn { margin-top: 8px; }
