@@ -200,9 +200,11 @@ async function vapidKeys() {
   let row = await read();
   if (!row) {
     const k = await generateVapidKeys();
-    await sb.from("push_keys").upsert({ id: "vapid", public_key: k.publicKey, private_jwk: k.privateJwk }, { onConflict: "id", ignoreDuplicates: true });
+    const { error } = await sb.from("push_keys").upsert({ id: "vapid", public_key: k.publicKey, private_jwk: k.privateJwk }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) throw new Error("push_keys: " + error.message);
     row = await read();
   }
+  if (!row) throw new Error("push_keys: could not read the key back");
   return { publicKey: row.public_key, privateJwk: row.private_jwk };
 }
 async function notify(keys, memberIds, title, body, tag) {
@@ -287,11 +289,21 @@ async function handle(p, members, now, keys) {
     "alarm-" + p.id
   );
 }
-Deno.serve(async () => {
+var CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  try {
+    return Response.json(await tick(), { headers: CORS });
+  } catch (e) {
+    console.error(e);
+    return Response.json({ error: String(e) }, { status: 500, headers: CORS });
+  }
+});
+async function tick() {
   const now = Date.now();
   const keys = await vapidKeys();
   const { data: pickups, error } = await sb.from("pickups").select("*").in("status", ["open", "asking", "claimed"]).gte("pickup_at", new Date(now - 2 * 60 * MIN2).toISOString()).lte("pickup_at", new Date(now + 61 * MIN2).toISOString());
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) throw new Error("pickups: " + error.message);
   const familyIds = [...new Set((pickups ?? []).map((p) => p.family_id))];
   const { data: members } = familyIds.length ? await sb.from("members").select("*").in("family_id", familyIds) : { data: [] };
   let sent = 0;
@@ -301,5 +313,5 @@ Deno.serve(async () => {
       return 0;
     });
   }
-  return Response.json({ checked: pickups?.length ?? 0, sent });
-});
+  return { checked: pickups?.length ?? 0, sent, key: keys.publicKey.slice(0, 8) };
+}

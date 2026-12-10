@@ -45,7 +45,7 @@ db.pickups.push(
   pickup('claimed', 45, { status: 'claimed', claimed_by: 'tetis', claimed_at: new Date(now - 3 * 3600_000).toISOString() }), // reminder
 )
 
-let res = await (await handler(new Request("http://x"))).json()
+let res = await (await handler(new Request("http://x", { method: "POST" }))).json()
 const p = (id) => db.pickups.find((x) => x.id === id)
 assert.equal(p('soon').status, 'asking'); assert.equal(p('soon').asked_member, 'mama'); assert.equal(p('soon').version, 1)
 assert.equal(p('later').status, 'open')
@@ -64,12 +64,12 @@ console.log('run 1:', res, pushed.length, 'pushes')
 
 // A minute later nothing new happens (no double asks, no second reminder).
 pushed.length = 0
-res = await (await handler(new Request('http://x'))).json()
+res = await (await handler(new Request("http://x", { method: "POST" }))).json()
 assert.equal(pushed.length, 0)
 
 // Mama doesn't answer for 10 minutes: Tėtis is asked next.
 p('soon').asked_at = new Date(now - 11 * 60_000).toISOString()
-res = await (await handler(new Request('http://x'))).json()
+res = await (await handler(new Request("http://x", { method: "POST" }))).json()
 assert.equal(p('soon').asked_member, 'tetis'); assert.deepEqual(p('soon').declined, ['mama'])
 assert.equal(to('tetis', 'ask-soon').length, 1)
 assert.ok(db.activity.some((a) => a.text.includes('Mama neatsakė per 10 min.')))
