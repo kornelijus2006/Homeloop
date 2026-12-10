@@ -42,7 +42,7 @@ export function rankParents(
     .map((member) => ({
       member,
       km:
-        member.lat != null && member.lng != null
+        member.lat != null && member.lng != null && pickup.place_lat != null && pickup.place_lng != null
           ? distanceKm(member.lat, member.lng, pickup.place_lat, pickup.place_lng)
           : null,
     }))
@@ -54,8 +54,21 @@ export function rankParents(
     })
 }
 
+/** A place typed as words ("Grandma's house") has no coordinates, so nobody is "nearest". */
+export function hasPlace(p: Pick<Pickup, 'place_lat' | 'place_lng'>): boolean {
+  return p.place_lat != null && p.place_lng != null
+}
+
+/** Is this person being asked right now? With no known place, every adult who hasn't said no is asked at once. */
+export function isAskedNow(p: Pickup, members: Member[], memberId: string): boolean {
+  if (p.status !== 'asking') return false
+  if (p.asked_member) return p.asked_member === memberId
+  return !p.declined.includes(memberId) && rankParents(members, p).some((r) => r.member.id === memberId)
+}
+
 export type NextStep =
   | { type: 'none' }
+  | { type: 'askAll' }
   | { type: 'ask'; memberId: string; skipped: string | null }
   | { type: 'nobody'; skipped: string | null }
 
@@ -70,6 +83,15 @@ export function nextStep(pickup: Pickup, members: Member[], now: number): NextSt
   const due = Date.parse(pickup.pickup_at)
   let declined = pickup.declined
   let skipped: string | null = null
+
+  if (!hasPlace(pickup)) {
+    // Everyone is asked together; it ends when someone says yes, everyone says no, or the time comes.
+    if (now >= due) return { type: 'nobody', skipped: null }
+    if (pickup.status === 'asking') return { type: 'none' }
+    if (now < due - ASK_BEFORE_MIN * MIN) return { type: 'none' }
+    const anyone = rankParents(members, pickup).some((r) => !declined.includes(r.member.id))
+    return anyone ? { type: 'askAll' } : { type: 'nobody', skipped: null }
+  }
 
   if (pickup.status === 'asking') {
     const askedAt = pickup.asked_at ? Date.parse(pickup.asked_at) : now
@@ -93,6 +115,7 @@ export function nextStep(pickup: Pickup, members: Member[], now: number): NextSt
 /** Fields to write for a step; null when nothing changes. */
 export function applyStep(pickup: Pickup, step: NextStep, nowIso: string): Partial<Pickup> | null {
   if (step.type === 'none') return null
+  if (step.type === 'askAll') return { status: 'asking', asked_member: null, asked_at: nowIso }
   const declined = step.skipped && !pickup.declined.includes(step.skipped)
     ? [...pickup.declined, step.skipped]
     : pickup.declined
@@ -107,6 +130,12 @@ export function decline(pickup: Pickup, memberId: string, members: Member[], now
   const declined = pickup.declined.includes(memberId) ? pickup.declined : [...pickup.declined, memberId]
   const after: Pickup = { ...pickup, declined, status: 'open', asked_member: null, asked_at: null }
   const due = Date.parse(pickup.pickup_at)
+  if (!hasPlace(pickup)) {
+    const anyone = rankParents(members, after).some((r) => !declined.includes(r.member.id))
+    if (!anyone || now >= due) return { status: 'nobody', asked_member: null, asked_at: null, declined }
+    // Still waiting on the others; if it wasn't time to ask yet, it is now.
+    return { status: 'asking', asked_member: null, asked_at: pickup.asked_at ?? new Date(now).toISOString(), declined }
+  }
   const next = rankParents(members, after).find((r) => !declined.includes(r.member.id))
   if (!next || now >= due) return { status: 'nobody', asked_member: null, asked_at: null, declined }
   return { status: 'asking', asked_member: next.member.id, asked_at: new Date(now).toISOString(), declined }

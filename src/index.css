@@ -441,3 +441,4 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .sheet.remind { background: var(--going); color: #fff; }
 .sheet.remind .why { background: rgba(255,255,255,.16); }
 .sheet.remind .btn.quiet { background: rgba(255,255,255,.85); color: var(--ink); }
+.suggest .as-typed button { border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }

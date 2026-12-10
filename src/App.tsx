@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { backend } from './lib/config'
-import { applyStep, needsReminder, nextStep, rankParents } from './lib/escalation'
+import { applyStep, isAskedNow, needsReminder, nextStep, rankParents } from './lib/escalation'
 import { isDone, isPending } from './lib/chores'
 import { accusative, genitive, hhmm, km } from './lib/format'
 import { useFamily, useNow } from './lib/useFamily'
@@ -59,8 +59,15 @@ export default function App() {
         if (step.type === 'none' || !patch || !(await backend.updatePickup(p.id, p.version, patch))) continue
         const child = snap.members.find((m) => m.id === p.child_id)?.name ?? 'vaiko'
         const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? '?'
-        if (step.skipped) await backend.log(snap.family.id, 'ask', `${name(step.skipped)} neatsakė per 10 min.`)
-        if (step.type === 'ask') {
+        if (step.type !== 'askAll' && step.skipped)
+          await backend.log(snap.family.id, 'ask', `${name(step.skipped)} neatsakė per 10 min.`)
+        if (step.type === 'askAll') {
+          await backend.log(
+            snap.family.id,
+            'ask',
+            `Niekas neprisiėmė ${genitive(child)} ${hhmm(p.pickup_at)} (${p.place_name}). Klausiame visų suaugusiųjų.`,
+          )
+        } else if (step.type === 'ask') {
           const r = rankParents(snap.members, p).find((x) => x.member.id === step.memberId)
           const dist = r?.km != null ? ` (${km(r.km)})` : ''
           await backend.log(
@@ -105,7 +112,7 @@ export default function App() {
   }, [reminderFor?.id])
 
   // ---- System notification + vibration when Homeloop asks me ----
-  const askedFor = snap?.pickups.find((p) => p.status === 'asking' && p.asked_member === meId)
+  const askedFor = snap?.pickups.find((p) => meId && isAskedNow(p, snap.members, meId))
   useEffect(() => {
     if (!askedFor || !snap) return
     const child = snap.members.find((m) => m.id === askedFor.child_id)?.name ?? ''
@@ -158,7 +165,7 @@ export default function App() {
     )
   }
 
-  const alerts = snap.pickups.filter((p) => p.status === 'nobody' || (p.status === 'asking' && p.asked_member === me.id)).length
+  const alerts = snap.pickups.filter((p) => p.status === 'nobody' || isAskedNow(p, snap.members, me.id)).length
   const listCount = snap.items.filter((i) => !i.done).length
   const choreCount =
     snap.chores.filter((c) => c.assignee === me.id && !isDone(c, now) && !isPending(c, now)).length +

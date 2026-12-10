@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
-import { ANSWER_TIMEOUT_MIN, ASK_BEFORE_MIN, claim, decline, etaMinutes, needsReminder, rankParents } from './lib/escalation'
+import { ANSWER_TIMEOUT_MIN, ASK_BEFORE_MIN, claim, decline, etaMinutes, hasPlace, isAskedNow, needsReminder, rankParents } from './lib/escalation'
 import { accusative, dayLabel, genitive, hhmm, km, relative } from './lib/format'
-import { PICKUP_PLACES, type Place } from './lib/places'
+import { PICKUP_PLACES, type PickupPlace } from './lib/places'
 import { PlaceInput } from './PlaceInput'
 import type { Member, Pickup } from './lib/types'
 import { Avatar } from './ui'
@@ -68,6 +68,10 @@ function statusLine(p: Pickup, snap: Snapshot, me: Member, now: number): string 
     case 'nobody':
       return 'Niekas nepaims!'
     case 'asking': {
+      if (!hasPlace(p)) {
+        const waiting = rankParents(snap.members, p).filter((r) => !p.declined.includes(r.member.id)).length
+        return `Klausiame visų suaugusiųjų… (laukiame ${waiting})`
+      }
       const left = Math.max(0, ANSWER_TIMEOUT_MIN - Math.floor((now - Date.parse(p.asked_at ?? '')) / 60_000))
       const who = p.asked_member === me.id ? 'tavęs' : genitive(name(p.asked_member))
       return `Klausiame ${who}… (dar ${left} min.)`
@@ -118,7 +122,7 @@ function Ticket({ p, snap, me, now, child }: Props & { p: Pickup; child?: Member
               <span key={member.id} className={'link ' + cls}>
                 <Avatar m={member} />
                 {member.name}
-                <span className="muted">{dist == null ? '?' : km(dist)}</span>
+                {hasPlace(p) && <span className="muted">{dist == null ? '?' : km(dist)}</span>}
               </span>
             )
           })}
@@ -189,12 +193,12 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }
   const [childId, setChildId] = useState(me.role === 'child' ? me.id : (kids[0] ?? who[0])?.id ?? '')
-  const [place, setPlace] = useState<Place | null>(null)
+  const [place, setPlace] = useState<PickupPlace | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [time, setTime] = useState(hhmm(inTwoHours.getTime()))
   const [date, setDate] = useState(isoDay(inTwoHours.getTime()))
   // Places this family picked before come first, then the sample places.
-  const known: Place[] = []
+  const known: PickupPlace[] = []
   for (const p of [...snap.pickups].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     if (!known.some((k) => k.name === p.place_name)) known.push({ name: p.place_name, lat: p.place_lat, lng: p.place_lng })
   }
@@ -202,7 +206,7 @@ function AddPickup({ snap, me, now, onDone }: Props & { onDone: () => void }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (!place) return setError('Pasirink vietą iš pasiūlymų sąrašo.')
+    if (!place) return setError('Pasirink vietą iš sąrašo arba spausk „Naudoti taip, kaip parašyta“.')
     const at = new Date(`${date}T${time}`)
     if (Number.isNaN(at.getTime())) return setError('Patikrink datą ir laiką.')
     if (at.getTime() < now - 5 * 60_000) return setError('Šis laikas jau praėjo. Pasirink vėlesnį.')
@@ -310,7 +314,7 @@ export function AskSheet({ snap, me, now }: Props) {
   if (me.role !== 'parent') return null
   const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? 'Vaikas'
 
-  const asked = snap.pickups.find((p) => p.status === 'asking' && p.asked_member === me.id)
+  const asked = snap.pickups.find((p) => isAskedNow(p, snap.members, me.id))
   const alarm = snap.pickups.find(
     (p) => p.status === 'nobody' && !dismissed.includes(p.id) && Date.parse(p.pickup_at) > now - 3600_000 && p.child_id !== me.id,
   )
@@ -392,9 +396,15 @@ export function AskSheet({ snap, me, now }: Props) {
           <h2 id="ask-title">Ar gali paimti {accusative(child)}?</h2>
           <p>{p.place_name}</p>
           <div className="why">
-            {nearest ? 'Klausiame tavęs, nes esi arčiausiai' : 'Arčiau esantys negali, todėl klausiame tavęs'}
-            {mine?.km != null ? `: ${km(mine.km)}, apie ${etaMinutes(mine.km)} min. kelio.` : '.'}{' '}
-            Jei neatsakysi per {left} min., klausime kito.
+            {hasPlace(p) ? (
+              <>
+                {nearest ? 'Klausiame tavęs, nes esi arčiausiai' : 'Arčiau esantys negali, todėl klausiame tavęs'}
+                {mine?.km != null ? `: ${km(mine.km)}, apie ${etaMinutes(mine.km)} min. kelio.` : '.'}{' '}
+                Jei neatsakysi per {left} min., klausime kito.
+              </>
+            ) : (
+              'Ši vieta be adreso, todėl klausiame visų suaugusiųjų iš karto. Kas pirmas atsakys „Taip“, tas ir paims.'
+            )}
           </div>
           <div className="row">
             <button className="btn quiet" disabled={busy} onClick={() => answer(false)}>

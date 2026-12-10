@@ -38,8 +38,9 @@ export interface Pickup {
   family_id: string
   child_id: string
   place_name: string
-  place_lat: number
-  place_lng: number
+  /** Null when the place was typed as words only, e.g. "Grandma's house". */
+  place_lat: number | null
+  place_lng: number | null
   pickup_at: string
   status: PickupStatus
   claimed_by: string | null

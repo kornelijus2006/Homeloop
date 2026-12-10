@@ -5,6 +5,13 @@ export interface Place {
   lng: number
 }
 
+/** A pickup place: an address with coordinates, or just words everyone in the family understands. */
+export interface PickupPlace {
+  name: string
+  lat: number | null
+  lng: number | null
+}
+
 export const PICKUP_PLACES: Place[] = [
   { name: 'Mokykla (Žirmūnai)', lat: 54.7085, lng: 25.2995 },
   { name: 'Krepšinio treniruotė (Šeškinė)', lat: 54.7166, lng: 25.247 },

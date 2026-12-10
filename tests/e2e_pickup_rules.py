@@ -32,7 +32,7 @@ def open_pickups(page):
 
 def choose_place(page, text):
     page.get_by_role("combobox", name=re.compile("Iš kur")).fill(text)
-    page.get_by_role("listbox").get_by_role("option").first.get_by_role("button").click()
+    page.locator(".suggest li:not(.as-typed) button").first.click()
 
 
 with sync_playwright() as p:

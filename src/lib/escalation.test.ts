@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyStep, claim, decline, distanceKm, needsReminder, nextStep, rankParents } from './escalation'
+import { applyStep, claim, decline, distanceKm, isAskedNow, needsReminder, nextStep, rankParents } from './escalation'
 import type { Member, Pickup } from './types'
 
 const school = { place_lat: 54.6872, place_lng: 25.2797 } // Vilnius old town
@@ -108,5 +108,37 @@ describe('needsReminder', () => {
   })
   it('no reminder after the time has passed', () => {
     expect(needsReminder(claimedEarly(), 'far', DUE)).toBe(false)
+  })
+})
+
+describe('a place in words only ("Močiutės namai")', () => {
+  const noPlace = (p: Partial<Pickup> = {}) => pickup({ place_lat: null, place_lng: null, ...p })
+
+  it('asks every adult at once an hour before', () => {
+    expect(nextStep(noPlace(), family, DUE - 61 * MIN)).toEqual({ type: 'none' })
+    const step = nextStep(noPlace(), family, DUE - 60 * MIN)
+    expect(step).toEqual({ type: 'askAll' })
+    const asking = { ...noPlace(), ...applyStep(noPlace(), step, 'now')! } as Pickup
+    expect(['near', 'far', 'unknown'].every((id) => isAskedNow(asking, family, id))).toBe(true)
+    expect(isAskedNow(asking, family, 'kid')).toBe(false)
+  })
+
+  it('does not time out after 10 minutes; keeps waiting for the others', () => {
+    const asking = noPlace({ status: 'asking', asked_at: new Date(DUE - 60 * MIN).toISOString() })
+    expect(nextStep(asking, family, DUE - 30 * MIN)).toEqual({ type: 'none' })
+  })
+
+  it('a "no" removes only that person; the last "no" raises the alarm', () => {
+    const asking = noPlace({ status: 'asking', asked_at: new Date(DUE - 60 * MIN).toISOString() })
+    const afterOne = decline(asking, 'near', family, DUE - 50 * MIN)
+    expect(afterOne.status).toBe('asking')
+    expect(isAskedNow({ ...asking, ...afterOne } as Pickup, family, 'near')).toBe(false)
+    expect(isAskedNow({ ...asking, ...afterOne } as Pickup, family, 'far')).toBe(true)
+    const last = decline(noPlace({ status: 'asking', declined: ['near', 'far'] }), 'unknown', family, DUE - 40 * MIN)
+    expect(last.status).toBe('nobody')
+  })
+
+  it('shows no distances', () => {
+    expect(rankParents(family, { place_lat: null, place_lng: null }).every((r) => r.km == null)).toBe(true)
   })
 })

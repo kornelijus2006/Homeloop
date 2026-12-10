@@ -37,6 +37,8 @@ alter table families add column if not exists payout_points integer not null def
 alter table families add column if not exists payout_eur numeric(8,2) not null default 10;
 alter table members add column if not exists accuracy double precision;
 alter table pickups add column if not exists claimed_at timestamptz;
+alter table pickups alter column place_lat drop not null;
+alter table pickups alter column place_lng drop not null;
 alter table members add column if not exists user_id uuid references auth.users on delete set null;
 
 create table if not exists pickups (
@@ -44,8 +46,9 @@ create table if not exists pickups (
   family_id uuid not null references families on delete cascade,
   child_id uuid not null references members on delete cascade,
   place_name text not null,
-  place_lat double precision not null,
-  place_lng double precision not null,
+  -- Null when the place is just words everyone knows ("Močiutės namai"); then every adult is asked at once.
+  place_lat double precision,
+  place_lng double precision,
   pickup_at timestamptz not null,
   status text not null default 'open' check (status in ('open', 'asking', 'claimed', 'done', 'nobody')),
   claimed_by uuid references members on delete set null,
