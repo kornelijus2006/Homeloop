@@ -1,12 +1,15 @@
 # Homeloop
 
-**Kas šiandien paims vaikus?** Homeloop yra šeimos programėlė, kuri pati suorganizuoja vaikų paėmimą iš mokyklos, būrelių ir treniruočių.
+**Visa šeima vienoje programėlėje.** Homeloop yra šeimos arba poros programėlė: bendras pirkinių sąrašas, namų darbai su taškais ir vaikų paėmimai iš mokyklos ar būrelių. Visi telefonai sinchronizuojasi realiu laiku.
 
-Jei paėmimo niekas neprisiėmė likus valandai, Homeloop pats klausia arčiausiai esančio suaugusiojo. Jei tas atsako „Negaliu“ arba neatsako per 10 min., klausia kito pagal atstumą. Jei niekas negali, visi suaugę gauna aliarmą. Šalia yra bendras pirkinių sąrašas.
+Skirtumas nuo kitų šeimos programėlių: Homeloop ne tik saugo sąrašus, bet ir pats organizuoja.
+
+- **Kas paims?** Jei paėmimo niekas neprisiėmė likus valandai, Homeloop pats klausia arčiausiai esančio suaugusiojo. Atsako „Negaliu“ arba neatsako per 10 min. → klausia kito pagal atstumą. Niekas negali → aliarmas visiems.
+- **Teisingas darbų paskirstymas.** Neprisiimtus darbus Homeloop paskirsto tam, kas tuo metu turi mažiausiai darbų.
 
 Sukurta IT109 perlaikymui (Unfair Weekend taisyklės), 2026-12-10 – 2026-12-15.
 
-## Pagrindinis srautas
+## Pagrindinis srautas: kas paims
 
 1. Suaugęs prideda paėmimą: kas, iš kur, kada.
 2. Bet kuris suaugęs gali paspausti **„Aš paimsiu“**.
@@ -15,7 +18,7 @@ Sukurta IT109 perlaikymui (Unfair Weekend taisyklės), 2026-12-10 – 2026-12-15
 5. Visi atsisakė → aliarmas visiems: „Niekas nepaims Gabijos!“
 6. Vaikai mato tik savo paėmimus: kas juos paims.
 
-Logika yra `src/lib/escalation.ts`, ji grynai funkcinė ir padengta testais.
+Logika: `src/lib/escalation.ts` (paėmimai) ir `src/lib/chores.ts` (darbai). Abi grynai funkcinės ir padengtos testais.
 
 ## Privatumas
 
