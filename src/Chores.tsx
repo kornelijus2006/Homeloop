@@ -3,7 +3,8 @@ import type { Snapshot } from './lib/backend'
 import { fairAssign, isDone, load } from './lib/chores'
 import { backend } from './lib/config'
 import type { Chore, Member, Repeat } from './lib/types'
-import { Avatar, icons } from './ui'
+import { icons } from './ui'
+import { Pocket } from './Pocket'
 
 const REPEAT: Record<Repeat, string> = { none: 'vieną kartą', daily: 'kasdien', weekly: 'kas savaitę' }
 
@@ -24,7 +25,6 @@ export function Chores({ snap, me, now }: Props) {
   const others = open.filter((c) => c.assignee && c.assignee !== me.id)
   const nobody = open.filter((c) => !c.assignee)
   const work = load(snap.chores, snap.members, now)
-  const ranking = [...snap.members].sort((a, b) => b.points - a.points)
 
   async function share() {
     const pool = snap.members.filter((m) => !kidsOnly || m.role === 'child')
@@ -38,17 +38,7 @@ export function Chores({ snap, me, now }: Props) {
     <>
       <h2 className="screen">Darbai</h2>
 
-      <div className="scores" aria-label="Taškai">
-        {ranking.map((m) => (
-          <div key={m.id} className={m.id === me.id ? 'me-score' : ''}>
-            <Avatar m={m} />
-            <span>
-              <b>{m.points}</b>
-              <small>{m.name}</small>
-            </span>
-          </div>
-        ))}
-      </div>
+      <Pocket snap={snap} me={me} />
 
       {nobody.length > 0 && (
         <div className="panel fair">

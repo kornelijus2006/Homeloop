@@ -6,6 +6,10 @@ export interface Family {
   code: string
   /** Demo clock: minutes added to real time, shared by every phone in the family. */
   clock_offset_min: number
+  /** Pocket money: this many points ... */
+  payout_points: number
+  /** ... are worth this many euros. */
+  payout_eur: number
 }
 
 export interface Member {
@@ -96,5 +100,16 @@ export interface Note {
   text: string
   color: string
   author: string | null
+  created_at: string
+}
+
+export interface Payout {
+  id: string
+  family_id: string
+  member_id: string
+  points: number
+  eur: number
+  status: 'requested' | 'paid' | 'declined'
+  paid_by: string | null
   created_at: string
 }

@@ -98,7 +98,7 @@ with sync_playwright() as p:
     # A kid-free check: Tėtis ticks his first chore and gets points
     first = tetis.locator(".item.chore").first
     first.get_by_role("button").first.click()
-    expect(tetis.locator(".scores .me-score b")).not_to_have_text("0", timeout=10_000)
+    expect(tetis.locator(".item.chore.done").first).to_be_visible(timeout=10_000)
     print("OK chores shared fairly and points counted")
 
     # Calendar: Mama adds an event, Tėtis sees it

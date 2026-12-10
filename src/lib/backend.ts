@@ -1,4 +1,4 @@
-import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Pickup } from './types'
+import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Payout, Pickup } from './types'
 
 export interface Snapshot {
   family: Family
@@ -9,10 +9,11 @@ export interface Snapshot {
   chores: Chore[]
   events: CalEvent[]
   notes: Note[]
+  payouts: Payout[]
 }
 
 export type NewMember = Pick<Member, 'name' | 'role' | 'color'> &
-  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at' | 'accuracy' | 'user_id'>>
+  Partial<Pick<Member, 'lat' | 'lng' | 'loc_label' | 'loc_at' | 'accuracy' | 'user_id' | 'points'>>
 export type NewPickup = Pick<Pickup, 'child_id' | 'place_name' | 'place_lat' | 'place_lng' | 'pickup_at'> &
   Partial<Pick<Pickup, 'status' | 'claimed_by'>>
 
@@ -56,6 +57,11 @@ export interface Backend {
   deleteEvent(id: string): Promise<void>
   addNote(familyId: string, n: Pick<Note, 'text' | 'color' | 'author'>): Promise<void>
   deleteNote(id: string): Promise<void>
+
+  requestPayout(familyId: string, memberId: string, points: number, eur: number): Promise<void>
+  /** Marks a request paid (and takes the points) or declined; only if it is still open. */
+  settlePayout(p: Payout, status: 'paid' | 'declined', by: string): Promise<boolean>
+  setPayoutRate(familyId: string, points: number, eur: number): Promise<void>
 
   log(familyId: string, kind: Activity['kind'], text: string): Promise<void>
   setClockOffset(familyId: string, minutes: number): Promise<void>

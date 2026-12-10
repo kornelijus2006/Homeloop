@@ -15,9 +15,9 @@ export const SAMPLE_MEMBERS: NewMember[] = [
   { name: 'Mama', role: 'parent', color: '#e4572e', ...at(PARENT_SPOTS[0], 2) },
   { name: 'Tėtis', role: 'parent', color: '#2f5fd0', ...at(PARENT_SPOTS[4], 6) },
   { name: 'Senelė', role: 'parent', color: '#7a4fb8', ...at(PARENT_SPOTS[1], 12) },
-  { name: 'Ema', role: 'child', color: '#d63c78', ...at(PICKUP_PLACES[0], 4) },
-  { name: 'Lukas', role: 'child', color: '#12907c', ...at({ ...PICKUP_PLACES[0], lat: 54.7091, lng: 25.3004 }, 1) },
-  { name: 'Gabija', role: 'child', color: '#d98a00', ...at(PICKUP_PLACES[2], 5) },
+  { name: 'Ema', role: 'child', color: '#d63c78', points: 85, ...at(PICKUP_PLACES[0], 4) },
+  { name: 'Lukas', role: 'child', color: '#12907c', points: 120, ...at({ ...PICKUP_PLACES[0], lat: 54.7091, lng: 25.3004 }, 1) },
+  { name: 'Gabija', role: 'child', color: '#d98a00', points: 40, ...at(PICKUP_PLACES[2], 5) },
 ]
 
 export async function seedSampleFamily(backend: Backend, familyId: string, now: number) {

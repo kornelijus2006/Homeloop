@@ -33,6 +33,8 @@ create table if not exists members (
 );
 
 alter table members add column if not exists points integer not null default 0;
+alter table families add column if not exists payout_points integer not null default 100;
+alter table families add column if not exists payout_eur numeric(8,2) not null default 10;
 alter table members add column if not exists accuracy double precision;
 alter table members add column if not exists user_id uuid references auth.users on delete set null;
 
@@ -94,6 +96,18 @@ create table if not exists notes (
   created_at timestamptz not null default now()
 );
 
+-- Pocket money: a child asks to cash in points, a parent marks it paid (money itself changes hands outside the app).
+create table if not exists payouts (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families on delete cascade,
+  member_id uuid not null references members on delete cascade,
+  points integer not null check (points > 0),
+  eur numeric(8,2) not null,
+  status text not null default 'requested' check (status in ('requested', 'paid', 'declined')),
+  paid_by uuid references members on delete set null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists activity (
   id uuid primary key default gen_random_uuid(),
   family_id uuid not null references families on delete cascade,
@@ -118,6 +132,7 @@ alter table activity enable row level security;
 alter table chores enable row level security;
 alter table events enable row level security;
 alter table notes enable row level security;
+alter table payouts enable row level security;
 
 drop policy if exists fam_read on families;
 create policy fam_read on families for select using (is_member(id));
@@ -130,7 +145,7 @@ create policy own_memberships on memberships for select using (user_id = auth.ui
 do $$
 declare t text;
 begin
-  foreach t in array array['members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes'] loop
+  foreach t in array array['members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes', 'payouts'] loop
     execute format('drop policy if exists family_rows on %I', t);
     execute format(
       'create policy family_rows on %I for all using (is_member(family_id)) with check (is_member(family_id))', t);
@@ -169,7 +184,22 @@ begin
   update members set points = points + p_points where id = p_member;
 end $$;
 
-grant execute on function create_family(text), join_family(text), add_points(uuid, integer) to authenticated;
+-- Paying out takes the points in the same step, and only once per request.
+create or replace function settle_payout(p_id uuid, p_status text, p_by uuid) returns boolean
+language plpgsql security invoker set search_path = public as $$
+declare r payouts;
+begin
+  update payouts set status = p_status, paid_by = p_by
+  where id = p_id and status = 'requested' and p_status in ('paid', 'declined')
+  returning * into r;
+  if r.id is null then return false; end if;
+  if p_status = 'paid' then
+    update members set points = points - r.points where id = r.member_id;
+  end if;
+  return true;
+end $$;
+
+grant execute on function create_family(text), join_family(text), add_points(uuid, integer), settle_payout(uuid, text, uuid) to authenticated;
 
 -- New Supabase projects don't give the API roles access to tables made in SQL; row-level security above still decides which rows.
 grant usage on schema public to anon, authenticated;
@@ -187,11 +217,12 @@ alter table activity replica identity full;
 alter table chores replica identity full;
 alter table events replica identity full;
 alter table notes replica identity full;
+alter table payouts replica identity full;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['families', 'members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes'] loop
+  foreach t in array array['families', 'members', 'pickups', 'items', 'activity', 'chores', 'events', 'notes', 'payouts'] loop
     if not exists (
       select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t
     ) then

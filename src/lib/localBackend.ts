@@ -1,5 +1,5 @@
 import type { Backend, NewChore, NewEvent, NewMember, NewPickup, Snapshot } from './backend'
-import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Pickup } from './types'
+import type { Activity, CalEvent, Chore, Family, Item, Member, Note, Payout, Pickup } from './types'
 
 /**
  * Stores everything in this browser and syncs between its tabs.
@@ -14,11 +14,12 @@ interface Db {
   chores: Chore[]
   events: CalEvent[]
   notes: Note[]
+  payouts: Payout[]
 }
 
 const KEY = 'homeloop-local-db'
 const FAMILY_KEY = 'homeloop-local-family'
-const empty = (): Db => ({ families: [], members: [], pickups: [], items: [], activity: [], chores: [], events: [], notes: [] })
+const empty = (): Db => ({ families: [], members: [], pickups: [], items: [], activity: [], chores: [], events: [], notes: [], payouts: [] })
 
 function read(): Db {
   try {
@@ -56,7 +57,7 @@ export const localBackend: Backend = {
     return fid && read().families.some((f) => f.id === fid) ? fid : null
   },
   async createFamily(name) {
-    const family: Family = { id: id(), name, code: code(), clock_offset_min: 0 }
+    const family: Family = { id: id(), name, code: code(), clock_offset_min: 0, payout_points: 100, payout_eur: 10 }
     await write((db) => db.families.push(family))
     localStorage.setItem(FAMILY_KEY, family.id)
     return family
@@ -90,6 +91,7 @@ export const localBackend: Backend = {
       chores: mine(db.chores),
       events: mine(db.events),
       notes: mine(db.notes),
+      payouts: mine(db.payouts),
     }
   },
   subscribe(_fid, onChange) {
@@ -177,6 +179,34 @@ export const localBackend: Backend = {
   },
   async deleteNote(nid) {
     await write((db) => (db.notes = db.notes.filter((n) => n.id !== nid)))
+  },
+  async requestPayout(fid, memberId, points, eur) {
+    await write((db) =>
+      db.payouts.push({
+        id: id(), family_id: fid, member_id: memberId, points, eur, status: 'requested', paid_by: null, created_at: nowIso(),
+      }),
+    )
+  },
+  async settlePayout(p, status, by) {
+    let ok = false
+    await write((db) => {
+      const row = db.payouts.find((x) => x.id === p.id)
+      if (!row || row.status !== 'requested') return
+      row.status = status
+      row.paid_by = by
+      if (status === 'paid') {
+        const m = db.members.find((x) => x.id === row.member_id)
+        if (m) m.points -= row.points
+      }
+      ok = true
+    })
+    return ok
+  },
+  async setPayoutRate(fid, points, eur) {
+    await write((db) => {
+      const f = db.families.find((x) => x.id === fid)
+      if (f) Object.assign(f, { payout_points: points, payout_eur: eur })
+    })
   },
   async log(fid, kind, text) {
     await write((db) => db.activity.push({ id: id(), family_id: fid, kind, text, created_at: nowIso() }))

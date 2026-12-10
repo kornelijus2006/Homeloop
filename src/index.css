@@ -406,3 +406,26 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .code-input { font-size: 28px !important; font-weight: 800 !important; letter-spacing: .2em; text-align: center; font-variant-numeric: tabular-nums; }
 .welcome form, .welcome > .field { display: contents; }
+
+/* ---------- Pocket money ---------- */
+.pocket { background: var(--card); border-radius: var(--r-lg); padding: 4px 16px 12px; margin-bottom: 14px; }
+.pocket-head { display: flex; align-items: baseline; justify-content: space-between; }
+.pocket-head h3 { margin-top: 12px; color: var(--ink); }
+.bar { display: block; height: 8px; border-radius: 999px; background: #e7ebf2; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--going); border-radius: inherit; transition: width .4s; }
+.my-money .mm-big { margin: 4px 0 8px; font-size: 15px; font-weight: 600; }
+.my-money .mm-big b { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.my-money .mm-big span { color: var(--going); font-weight: 800; font-size: 18px; }
+.my-money .btn { margin-top: 12px; }
+.waiting { margin: 10px 0 0; background: var(--asking-bg); border-radius: var(--r-sm); padding: 8px 10px; font-weight: 600; font-size: 14px; }
+.requests { display: grid; gap: 8px; margin-bottom: 10px; }
+.request { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--asking-bg); border-radius: var(--r-md); padding: 10px 12px; flex-wrap: wrap; }
+.request .row { flex: none; }
+.wallets { display: grid; gap: 10px; }
+.wallet { display: flex; align-items: center; gap: 10px; }
+.w-body { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.w-top { display: flex; justify-content: space-between; font-size: 14px; }
+.w-top b { font-variant-numeric: tabular-nums; }
+.rate-form { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-weight: 600; }
+.rate-form input { width: 64px; border: 1.5px solid var(--line); border-radius: var(--r-sm); min-height: 40px; padding: 6px 8px; text-align: center; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
