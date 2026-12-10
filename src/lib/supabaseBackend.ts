@@ -43,8 +43,10 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
         const { data } = await sb.from('families').select('id').eq('id', fid).maybeSingle()
         if (data) return fid
       }
-      // Signed in on a new phone (e.g. with Google): pick up the family this account already belongs to.
-      const { data: rows } = await sb.from('memberships').select('family_id').limit(1)
+      // Signed in on a new phone (e.g. with Google): open the family where this account is a member.
+      // A family it only joined by code, without adding itself, doesn't count: that's an unfinished join.
+      const { data: u } = await sb.auth.getUser()
+      const { data: rows } = u.user ? await sb.from('members').select('family_id').eq('user_id', u.user.id).limit(1) : { data: [] }
       const found = rows?.[0]?.family_id as string | undefined
       if (found) localStorage.setItem(FAMILY_KEY, found)
       return found ?? null
@@ -54,6 +56,11 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       const { data } = await sb.auth.getUser()
       const u = data.user
       return { email: u?.email ?? null, anonymous: !!u?.is_anonymous }
+    },
+    async signedIn() {
+      await ensureSession()
+      const { data } = await sb.auth.getUser()
+      return !!data.user && !data.user.is_anonymous
     },
     async signInWithGoogle(opts) {
       await ensureSession()
@@ -67,7 +74,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       const res = await sb.auth.signInWithOAuth({
         provider: 'google',
         // Let people pick which Google account, instead of silently reusing the last one.
-        options: { redirectTo, queryParams: { prompt: 'select_account' } },
+        options: { redirectTo, queryParams: opts?.quiet ? undefined : { prompt: 'select_account' } },
       })
       if (res.error) throw new Error(L('Nepavyko prisijungti su Google: ', 'Could not sign in with Google: ') + res.error.message)
     },

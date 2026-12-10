@@ -9,6 +9,7 @@ import { AskSheet, Pickups } from './Pickups'
 import { Shopping } from './Shopping'
 import { Avatar, icons } from './ui'
 import { Welcome, WhoAmI } from './Welcome'
+import { SignIn } from './SignIn'
 import { Chores } from './Chores'
 import { Today, type Tab } from './Today'
 import { Calendar } from './Calendar'
@@ -22,6 +23,8 @@ const meKey = (fid: string) => 'homeloop-me-' + fid
 export default function App() {
   useLang() // re-render everything when the language changes
   const [familyId, setFamilyId] = useState<string | null | undefined>(undefined)
+  // Everyone signs in first (Google or email); test mode has no accounts.
+  const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined)
   const [meId, setMeId] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('today')
   const [toast, setToast] = useState<string | null>(null)
@@ -35,9 +38,13 @@ export default function App() {
     // Came back from Google, but that Google account already has its own Homeloop: sign in to it instead.
     if ((location.hash + location.search).includes('identity_already_exists')) {
       history.replaceState(null, '', location.pathname)
-      backend.signInWithGoogle({ existing: true })
+      backend.signInWithGoogle({ existing: true, quiet: true })
       return
     }
+    backend
+      .signedIn()
+      .then(setSignedIn)
+      .catch(() => setSignedIn(false))
     backend
       .currentFamilyId()
       .then((fid) => setFamilyId(params.get('kodas') && !fid ? null : fid))
@@ -156,7 +163,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedFor?.id, askedFor?.asked_member])
 
-  if (familyId === undefined) return <div className="empty">{L('Kraunama…', 'Loading…')}</div>
+  if (familyId === undefined || signedIn === undefined) return <div className="empty">{L('Kraunama…', 'Loading…')}</div>
+  if (!signedIn) return <SignIn />
 
   if (!familyId) {
     return (

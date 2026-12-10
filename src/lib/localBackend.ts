@@ -81,6 +81,9 @@ export const localBackend: Backend = {
   async signInWithGoogle() {
     throw new Error(L('Prisijungimas su Google veikia tik tikroje versijoje, ne bandomajame režime.', 'Google sign-in works only in the real version, not in test mode.'))
   },
+  async signedIn() {
+    return true // test mode has no accounts
+  },
   async sendEmailLink() {
     throw new Error(L('Prisijungimas el. paštu veikia tik tikroje versijoje, ne bandomajame režime.', 'Email sign-in works only in the real version, not in test mode.'))
   },

@@ -37,7 +37,9 @@ export interface Backend {
    * Go to Google and come back signed in. An anonymous phone keeps its family:
    * the Google account is linked to it. If that Google account already has Homeloop, it signs in to that one.
    */
-  signInWithGoogle(opts?: { existing?: boolean }): Promise<void>
+  /** Signed in with a real account (Google or email), not just this phone's anonymous one. */
+  signedIn(): Promise<boolean>
+  signInWithGoogle(opts?: { existing?: boolean; quiet?: boolean }): Promise<void>
   /** Emails a sign-in link. keepThisPhone: attach the email to this phone's account instead of switching accounts. */
   sendEmailLink(email: string, opts?: { keepThisPhone?: boolean }): Promise<void>
   signOut(): Promise<void>
