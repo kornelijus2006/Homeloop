@@ -74,6 +74,15 @@ export const localBackend: Backend = {
     if (!u) sessionStorage.setItem('homeloop-local-device', (u = id()))
     return u
   },
+  async account() {
+    return { email: null, anonymous: true }
+  },
+  async signInWithGoogle() {
+    throw new Error('Prisijungimas su Google veikia tik tikroje versijoje, ne bandomajame režime.')
+  },
+  async signOut() {
+    localStorage.removeItem(FAMILY_KEY)
+  },
   async leaveFamily() {
     localStorage.removeItem(FAMILY_KEY)
   },

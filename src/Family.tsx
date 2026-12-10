@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
 import type { Member, Role } from './lib/types'
 import { hhmm } from './lib/format'
 import { Avatar } from './ui'
+import { GoogleMark } from './Welcome'
 
 const COLORS = ['#e4572e', '#2f5fd0', '#7a4fb8', '#d63c78', '#12907c', '#d98a00', '#3d7a2a', '#a1503a']
 
@@ -102,6 +103,9 @@ export function Family({ snap, me, now, onSwitchMe, onLeave }: Props) {
         </div>
       </div>
 
+      <h3 className="group">Paskyra</h3>
+      <Account />
+
       <h3 className="group">Šis telefonas</h3>
       <div className="row" style={{ flexWrap: 'wrap' }}>
         <button className="btn quiet" onClick={notifications}>
@@ -162,5 +166,48 @@ function AddMember({ familyId, used }: { familyId: string; used: number }) {
         <button className="btn">Pridėti</button>
       </div>
     </form>
+  )
+}
+
+function Account() {
+  const [acc, setAcc] = useState<{ email: string | null; anonymous: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    backend.account().then(setAcc).catch(() => setAcc(null))
+  }, [])
+  if (backend.kind === 'local') return <p className="muted small">Bandomajame režime paskyrų nėra.</p>
+  if (!acc) return null
+  if (!acc.anonymous && acc.email) {
+    return (
+      <div className="panel account">
+        <p style={{ margin: 0 }}>
+          Prisijungta su Google: <b>{acc.email}</b>
+        </p>
+        <p className="muted small">Pametus ar pakeitus telefoną, tiesiog prisijunk su Google, ir šeima bus vietoje.</p>
+        <button
+          className="btn quiet wide"
+          onClick={async () => {
+            await backend.signOut()
+            location.reload()
+          }}
+        >
+          Atsijungti
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="panel account">
+      <p style={{ marginTop: 0 }}>
+        Dabar šeima išsaugota tik šiame telefone. Prisijunk su Google, kad pametus ar pakeitus telefoną šeimos neprarastum.
+      </p>
+      <button
+        className="btn google wide"
+        onClick={() => backend.signInWithGoogle().catch((e) => setError(e instanceof Error ? e.message : String(e)))}
+      >
+        <GoogleMark /> Prisijungti su Google
+      </button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   )
 }

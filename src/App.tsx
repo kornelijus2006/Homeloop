@@ -28,6 +28,12 @@ export default function App() {
   const params = new URLSearchParams(location.search)
 
   useEffect(() => {
+    // Came back from Google, but that Google account already has its own Homeloop: sign in to it instead.
+    if ((location.hash + location.search).includes('identity_already_exists')) {
+      history.replaceState(null, '', location.pathname)
+      backend.signInWithGoogle({ existing: true })
+      return
+    }
     backend
       .currentFamilyId()
       .then((fid) => setFamilyId(params.get('kodas') && !fid ? null : fid))
@@ -40,6 +46,18 @@ export default function App() {
     // sessionStorage lets two tabs on one computer be two different people when testing.
     setMeId(sessionStorage.getItem(meKey(familyId)) ?? localStorage.getItem(meKey(familyId)))
   }, [familyId])
+
+  // A phone that signed in before (or with Google on a new phone) is already linked to a family member.
+  useEffect(() => {
+    if (!snap || meId) return
+    backend.deviceUserId().then((uid) => {
+      const mine = snap.members.find((m) => m.user_id === uid)
+      if (mine && familyId) {
+        localStorage.setItem(meKey(familyId), mine.id)
+        setMeId(mine.id)
+      }
+    }).catch(() => {})
+  }, [snap, meId, familyId])
 
   const me = snap?.members.find((m) => m.id === meId) ?? null
   const locState = useLiveLocation(me?.id ?? null)

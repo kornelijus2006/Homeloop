@@ -31,9 +31,37 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     async currentFamilyId() {
       await ensureSession()
       const fid = localStorage.getItem(FAMILY_KEY)
-      if (!fid) return null
-      const { data } = await sb.from('families').select('id').eq('id', fid).maybeSingle()
-      return data ? fid : null
+      if (fid) {
+        const { data } = await sb.from('families').select('id').eq('id', fid).maybeSingle()
+        if (data) return fid
+      }
+      // Signed in on a new phone (e.g. with Google): pick up the family this account already belongs to.
+      const { data: rows } = await sb.from('memberships').select('family_id').limit(1)
+      const found = rows?.[0]?.family_id as string | undefined
+      if (found) localStorage.setItem(FAMILY_KEY, found)
+      return found ?? null
+    },
+    async account() {
+      await ensureSession()
+      const { data } = await sb.auth.getUser()
+      const u = data.user
+      return { email: u?.email ?? null, anonymous: !!u?.is_anonymous }
+    },
+    async signInWithGoogle(opts) {
+      await ensureSession()
+      const redirectTo = location.origin + location.pathname
+      const { data } = await sb.auth.getUser()
+      if (data.user?.is_anonymous && !opts?.existing) {
+        // Keep this phone's family: attach Google to the anonymous account.
+        const res = await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo } })
+        if (!res.error) return
+      }
+      const res = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
+      if (res.error) throw new Error('Nepavyko prisijungti su Google: ' + res.error.message)
+    },
+    async signOut() {
+      await sb.auth.signOut()
+      localStorage.removeItem(FAMILY_KEY)
     },
     async createFamily(name) {
       await ensureSession()

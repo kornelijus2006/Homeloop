@@ -29,8 +29,16 @@ export interface Backend {
   createFamily(name: string): Promise<Family>
   joinFamily(code: string): Promise<Family>
   leaveFamily(): Promise<void>
-  /** Id of this device's anonymous sign-in, used to link it to a family member. */
+  /** Id of this device's sign-in, used to link it to a family member. */
   deviceUserId(): Promise<string>
+  /** Who is signed in: a Google e-mail, or an anonymous phone. */
+  account(): Promise<{ email: string | null; anonymous: boolean }>
+  /**
+   * Go to Google and come back signed in. An anonymous phone keeps its family:
+   * the Google account is linked to it. If that Google account already has Homeloop, it signs in to that one.
+   */
+  signInWithGoogle(opts?: { existing?: boolean }): Promise<void>
+  signOut(): Promise<void>
   load(familyId: string): Promise<Snapshot>
   /** Calls back whenever anything in the family changes, on this phone or another. */
   subscribe(familyId: string, onChange: () => void): () => void
