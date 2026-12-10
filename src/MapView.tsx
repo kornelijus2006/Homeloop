@@ -2,6 +2,11 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { maplibreGL } from '@maplibre/maplibre-gl-leaflet'
+import { setWorkerUrl } from 'maplibre-gl'
+// MapLibre draws in a web worker; Vite bundles it separately and gives us its address.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+
+setWorkerUrl(workerUrl)
 import { useEffect, useRef } from 'react'
 import type { Snapshot } from './lib/backend'
 import { distanceKm } from './lib/escalation'
