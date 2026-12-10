@@ -66,7 +66,8 @@ export function EmailSignIn({ keepThisPhone = false, open: startOpen = false }: 
           onChange={(e) => setEmail(e.target.value)}
           placeholder={L('vardas@pastas.lt', 'name@example.com')}
           required
-          autoFocus
+          // Only when opened by a tap: on the first screen it would pop up the keyboard and hide the logo.
+          autoFocus={!startOpen}
         />
       </label>
       <button className="btn wide" disabled={busy || !email.includes('@')}>
