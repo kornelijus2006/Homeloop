@@ -18,6 +18,13 @@ export function isDone(c: Chore, now: number): boolean {
   return Date.parse(c.done_at) >= periodStart(c.repeat, now)
 }
 
+/** A child marked it done in this day/week and no parent has checked yet. */
+export function isPending(c: Chore, now: number): boolean {
+  if (!c.pending_by || !c.pending_at || isDone(c, now)) return false
+  if (c.repeat === 'none') return true
+  return Date.parse(c.pending_at) >= periodStart(c.repeat, now)
+}
+
 /** How much open work each member already has, in points. */
 export function load(chores: Chore[], members: Member[], now: number): Map<string, number> {
   const m = new Map(members.map((x) => [x.id, 0]))

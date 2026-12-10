@@ -50,6 +50,8 @@ export interface Backend {
   addChore(familyId: string, c: NewChore): Promise<void>
   updateChore(id: string, patch: Partial<Chore>): Promise<void>
   deleteChore(id: string): Promise<void>
+  /** Approve or reject a child's "done" only if it is still the same claim; false if someone already did. */
+  settleChore(id: string, pendingBy: string, patch: Partial<Chore>): Promise<boolean>
   /** Adds points to a member (atomic on the server). */
   addPoints(memberId: string, points: number): Promise<void>
 

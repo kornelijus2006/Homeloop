@@ -429,3 +429,12 @@ fieldset.who-pick legend { padding: 0; margin-bottom: 6px; }
 .rate-form { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-weight: 600; }
 .rate-form input { width: 64px; border: 1.5px solid var(--line); border-radius: var(--r-sm); min-height: 40px; padding: 6px 8px; text-align: center; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
+
+/* ---------- Chore approval ---------- */
+.item.chore.pending { background: var(--asking-bg); }
+.item.chore.pending .check { background: var(--asking); border-color: var(--asking); color: var(--ink); }
+.item .wait { color: #8a5a00; font-weight: 700; }
+.to-check .check-row { background: var(--asking-bg); border: 2px solid var(--asking); display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.to-check .check-row .name { grid-column: 1 / -1; }
+.to-check .check-row .btn:first-of-type { grid-column: 2; }
+.check:disabled { cursor: default; }

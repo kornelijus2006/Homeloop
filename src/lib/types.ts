@@ -78,6 +78,9 @@ export interface Chore {
   repeat: Repeat
   done_by: string | null
   done_at: string | null
+  /** A child said it's done; waits for a parent to check before points are given. */
+  pending_by: string | null
+  pending_at: string | null
   created_at: string
 }
 

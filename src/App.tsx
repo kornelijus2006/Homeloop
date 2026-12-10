@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { backend } from './lib/config'
 import { applyStep, nextStep, rankParents } from './lib/escalation'
-import { isDone } from './lib/chores'
+import { isDone, isPending } from './lib/chores'
 import { accusative, genitive, hhmm, km } from './lib/format'
 import { useFamily, useNow } from './lib/useFamily'
 import { Family } from './Family'
@@ -148,7 +148,9 @@ export default function App() {
 
   const alerts = snap.pickups.filter((p) => p.status === 'nobody' || (p.status === 'asking' && p.asked_member === me.id)).length
   const listCount = snap.items.filter((i) => !i.done).length
-  const choreCount = snap.chores.filter((c) => c.assignee === me.id && !isDone(c, now)).length
+  const choreCount =
+    snap.chores.filter((c) => c.assignee === me.id && !isDone(c, now) && !isPending(c, now)).length +
+    (me.role === 'parent' ? snap.chores.filter((c) => isPending(c, now)).length : 0)
 
   return (
     <div className="app">

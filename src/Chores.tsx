@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
-import { fairAssign, isDone, load } from './lib/chores'
+import { fairAssign, isDone, isPending, load } from './lib/chores'
+import { relative } from './lib/format'
 import { backend } from './lib/config'
 import type { Chore, Member, Repeat } from './lib/types'
 import { icons } from './ui'
@@ -19,11 +20,15 @@ export function Chores({ snap, me, now }: Props) {
   const [kidsOnly, setKidsOnly] = useState(false)
   const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? ''
 
+  const isParent = me.role === 'parent'
   const open = snap.chores.filter((c) => !isDone(c, now))
   const done = snap.chores.filter((c) => isDone(c, now))
-  const mine = open.filter((c) => c.assignee === me.id)
-  const others = open.filter((c) => c.assignee && c.assignee !== me.id)
-  const nobody = open.filter((c) => !c.assignee)
+  const toCheck = open.filter((c) => isPending(c, now))
+  // Parents see claims in their own "check" list; a child keeps seeing them in "my chores", marked as waiting.
+  const listed = isParent ? open.filter((c) => !isPending(c, now)) : open
+  const mine = listed.filter((c) => c.assignee === me.id)
+  const others = listed.filter((c) => c.assignee && c.assignee !== me.id)
+  const nobody = listed.filter((c) => !c.assignee)
   const work = load(snap.chores, snap.members, now)
 
   async function share() {
@@ -37,6 +42,17 @@ export function Chores({ snap, me, now }: Props) {
   return (
     <>
       <h2 className="screen">Darbai</h2>
+
+      {isParent && toCheck.length > 0 && (
+        <section className="to-check" aria-labelledby="to-check">
+          <h3 className="group" id="to-check">
+            Laukia patvirtinimo
+          </h3>
+          {toCheck.map((c) => (
+            <CheckRow key={c.id} c={c} snap={snap} me={me} now={now} />
+          ))}
+        </section>
+      )}
 
       <Pocket snap={snap} me={me} />
 
@@ -96,30 +112,59 @@ function ChoreRow({ c, snap, me, now }: Props & { c: Chore }) {
   const done = isDone(c, now)
   const name = (id: string | null) => snap.members.find((m) => m.id === id)?.name ?? ''
 
+  const pending = isPending(c, now)
+  const isChild = me.role === 'child'
+
   async function toggle() {
-    if (!done) {
-      const who = c.assignee ?? me.id
-      await backend.updateChore(c.id, { done_at: new Date(now).toISOString(), done_by: who, assignee: c.assignee ?? me.id })
-      await backend.addPoints(who, c.points)
-      await backend.log(snap.family.id, 'info', `${name(who)} atliko: ${c.title.toLowerCase()} (+${c.points} tšk.).`)
-    } else {
-      await backend.updateChore(c.id, { done_at: null, done_by: null })
+    if (done) {
+      // Only a parent can take back points already given.
+      if (isChild) return
+      await backend.updateChore(c.id, { done_at: null, done_by: null, pending_by: null, pending_at: null })
       if (c.done_by) await backend.addPoints(c.done_by, -c.points)
+      return
     }
+    if (isChild) {
+      if (pending) {
+        await backend.updateChore(c.id, { pending_by: null, pending_at: null })
+        return
+      }
+      await backend.updateChore(c.id, { pending_by: me.id, pending_at: new Date(now).toISOString(), assignee: c.assignee ?? me.id })
+      await backend.log(snap.family.id, 'ask', `${me.name} sako, kad atliko: ${c.title.toLowerCase()}. Patikrinkite ir patvirtinkite.`)
+      return
+    }
+    // An adult ticking it: done at once (for their own chore, or a child's chore they checked themselves).
+    const who = c.assignee ?? me.id
+    await backend.updateChore(c.id, {
+      done_at: new Date(now).toISOString(), done_by: who, assignee: who, pending_by: null, pending_at: null,
+    })
+    await backend.addPoints(who, c.points)
+    await backend.log(snap.family.id, 'info', `${name(who)} atliko: ${c.title.toLowerCase()} (+${c.points} tšk.).`)
   }
 
   return (
-    <div className={'item chore' + (done ? ' done' : '')}>
-      <button className="check" aria-pressed={done} aria-label={done ? `Neatlikta: ${c.title}` : `Atlikta: ${c.title}`} onClick={toggle}>
-        {done && icons.check}
+    <div className={'item chore' + (done ? ' done' : '') + (pending ? ' pending' : '')}>
+      <button
+        className="check"
+        aria-pressed={done || pending}
+        disabled={done && isChild}
+        aria-label={done ? `Neatlikta: ${c.title}` : pending ? `Atšaukti: ${c.title}` : `Atlikta: ${c.title}`}
+        onClick={toggle}
+      >
+        {(done || pending) && icons.check}
       </button>
       <span className="name">
         <b>{c.title}</b>
         <small>
-          {REPEAT[c.repeat]} · {c.points} tšk.{done && c.done_by ? ` · atliko ${name(c.done_by)}` : ''}
+          {pending ? (
+            <span className="wait">Laukia tėvų patvirtinimo</span>
+          ) : (
+            <>
+              {REPEAT[c.repeat]} · {c.points} tšk.{done && c.done_by ? ` · atliko ${name(c.done_by)}` : ''}
+            </>
+          )}
         </small>
       </span>
-      {!done && (
+      {!done && !pending && (
         <select
           className="assignee"
           aria-label={`Kas atsakingas: ${c.title}`}
@@ -201,5 +246,48 @@ function AddChore({ snap, me, onDone }: { snap: Snapshot; me: Member; onDone: ()
         <button className="btn">Pridėti</button>
       </div>
     </form>
+  )
+}
+
+/** A parent checks a child's "done": approve (points go to the child) or send it back. */
+function CheckRow({ c, snap, me, now }: Props & { c: Chore }) {
+  const [busy, setBusy] = useState(false)
+  const kid = snap.members.find((m) => m.id === c.pending_by)
+  const who = kid?.name ?? ''
+
+  async function settle(ok: boolean) {
+    if (!c.pending_by) return
+    setBusy(true)
+    const patch: Partial<Chore> = ok
+      ? { done_at: c.pending_at ?? new Date(now).toISOString(), done_by: c.pending_by, pending_by: null, pending_at: null }
+      : { pending_by: null, pending_at: null }
+    if (await backend.settleChore(c.id, c.pending_by, patch)) {
+      if (ok) await backend.addPoints(c.pending_by, c.points)
+      await backend.log(
+        snap.family.id,
+        'info',
+        ok
+          ? `${me.name} patvirtino: ${who} – ${c.title.toLowerCase()} (+${c.points} tšk.).`
+          : `${me.name}: ${c.title.toLowerCase()} dar neatlikta. ${who}, pabaik.`,
+      )
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="item chore check-row">
+      <span className="name">
+        <b>{c.title}</b>
+        <small>
+          {who} sako: atlikta {c.pending_at ? relative(Date.parse(c.pending_at), now) : ''} · +{c.points} tšk.
+        </small>
+      </span>
+      <button className="btn quiet sm" disabled={busy} onClick={() => settle(false)}>
+        Neatlikta
+      </button>
+      <button className="btn go sm" disabled={busy} onClick={() => settle(true)}>
+        Patvirtinti
+      </button>
+    </div>
   )
 }

@@ -149,7 +149,8 @@ export const localBackend: Backend = {
   async addChore(fid, c: NewChore) {
     await write((db) =>
       db.chores.push({
-        assignee: null, ...c, id: id(), family_id: fid, done_by: null, done_at: null, created_at: nowIso(),
+        assignee: null, ...c, id: id(), family_id: fid, done_by: null, done_at: null,
+        pending_by: null, pending_at: null, created_at: nowIso(),
       }),
     )
   },
@@ -158,6 +159,17 @@ export const localBackend: Backend = {
       const c = db.chores.find((x) => x.id === cid)
       if (c) Object.assign(c, patch)
     })
+  },
+  async settleChore(cid, pendingBy, patch) {
+    let ok = false
+    await write((db) => {
+      const c = db.chores.find((x) => x.id === cid)
+      if (c && c.pending_by === pendingBy) {
+        Object.assign(c, patch)
+        ok = true
+      }
+    })
+    return ok
   },
   async deleteChore(cid) {
     await write((db) => (db.chores = db.chores.filter((c) => c.id !== cid)))

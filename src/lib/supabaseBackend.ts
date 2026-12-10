@@ -127,6 +127,10 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     async updateChore(id, patch) {
       check(await sb.from('chores').update(patch).eq('id', id))
     },
+    async settleChore(id, pendingBy, patch) {
+      const rows = check(await sb.from('chores').update(patch).eq('id', id).eq('pending_by', pendingBy).select('id'))
+      return rows.length === 1
+    },
     async deleteChore(id) {
       check(await sb.from('chores').delete().eq('id', id))
     },

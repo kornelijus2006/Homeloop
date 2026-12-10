@@ -73,8 +73,14 @@ create table if not exists chores (
   repeat text not null default 'none' check (repeat in ('none', 'daily', 'weekly')),
   done_by uuid references members on delete set null,
   done_at timestamptz,
+  -- A child's "done" waits here until a parent checks it.
+  pending_by uuid references members on delete set null,
+  pending_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table chores add column if not exists pending_by uuid references members on delete set null;
+alter table chores add column if not exists pending_at timestamptz;
 
 create table if not exists events (
   id uuid primary key default gen_random_uuid(),

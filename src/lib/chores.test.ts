@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fairAssign, isDone, load } from './chores'
+import { fairAssign, isDone, isPending, load } from './chores'
 import type { Chore, Member } from './types'
 
 const member = (id: string, points = 0): Member => ({
   id, family_id: 'f', name: id, role: 'child', color: '#000', lat: null, lng: null, loc_label: null, loc_at: null, accuracy: null, user_id: null, points,
 })
 const chore = (id: string, p: Partial<Chore> = {}): Chore => ({
-  id, family_id: 'f', title: id, assignee: null, points: 5, repeat: 'none', done_by: null, done_at: null, created_at: '', ...p,
+  id, family_id: 'f', title: id, assignee: null, points: 5, repeat: 'none', done_by: null, done_at: null, pending_by: null, pending_at: null, created_at: '', ...p,
 })
 
 // Thursday 2026-12-10, 12:00 local
@@ -56,5 +56,17 @@ describe('fairAssign', () => {
   it('counts open work per person', () => {
     const chores = [chore('a', { assignee: 'Ema', points: 5 }), chore('b', { assignee: 'Ema', points: 10 })]
     expect(load(chores, kids, NOW).get('Ema')).toBe(15)
+  })
+})
+
+describe('isPending', () => {
+  it('a child said done today: waits for a parent', () => {
+    expect(isPending(chore('a', { pending_by: 'Lukas', pending_at: new Date(NOW).toISOString() }), NOW)).toBe(true)
+  })
+  it('a daily claim from yesterday no longer waits', () => {
+    expect(isPending(chore('a', { repeat: 'daily', pending_by: 'Lukas', pending_at: new Date(2026, 11, 9, 20).toISOString() }), NOW)).toBe(false)
+  })
+  it('an approved chore is not pending', () => {
+    expect(isPending(chore('a', { pending_by: 'Lukas', pending_at: new Date(NOW).toISOString(), done_at: new Date(NOW).toISOString() }), NOW)).toBe(false)
   })
 })
