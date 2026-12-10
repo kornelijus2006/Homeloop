@@ -10,6 +10,7 @@ import { both, L } from './lib/i18n'
 export const COLORS = ['#e4572e', '#2f5fd0', '#7a4fb8', '#d63c78', '#12907c', '#d98a00', '#3d7a2a', '#a1503a']
 
 type Mode = 'home' | 'create' | 'join'
+const PENDING_CODE = 'homeloop-pending-code'
 
 interface WelcomeProps {
   /** Family id and, when this device already became a member, that member's id. */
@@ -25,8 +26,8 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
   const [myName, setMyName] = useState('')
   const [role, setRole] = useState<Role>('parent')
   const [code, setCode] = useState(initialCode)
-  // Signed in (Google or email), but that account isn't in any family yet.
-  const [accountEmail, setAccountEmail] = useState<string | null>(null)
+  // The signed-in email (step 2), null when nobody is signed in yet (step 1), undefined while checking.
+  const [account, setAccount] = useState<string | null | undefined>(backend.kind === 'supabase' ? undefined : null)
 
   useEffect(() => {
     const e = takeGoogleError()
@@ -34,8 +35,25 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
     if (backend.kind !== 'supabase') return
     backend
       .account()
-      .then((a) => setAccountEmail(!a.anonymous && a.email ? a.email : null))
-      .catch(() => {})
+      .then((a) => setAccount(!a.anonymous && a.email ? a.email : null))
+      .catch(() => setAccount(null))
+  }, [])
+
+  // An invite link (?kodas=…) must survive the trip to Google or the email inbox.
+  useEffect(() => {
+    try {
+      if (initialCode) localStorage.setItem(PENDING_CODE, initialCode)
+      else {
+        const saved = localStorage.getItem(PENDING_CODE)
+        if (saved) {
+          setCode(saved)
+          setMode('join')
+        }
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function run(fn: () => Promise<void>) {
@@ -48,6 +66,45 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
     } finally {
       setBusy(false)
     }
+  }
+
+  // Step 1: sign in or sign up. Test mode has no accounts, so it starts at step 2.
+  if (backend.kind === 'supabase' && account === undefined) return <div className="empty">{L('Kraunama…', 'Loading…')}</div>
+  if (backend.kind === 'supabase' && !account) {
+    return (
+      <div className="welcome">
+        <LangPick />
+        <h1>
+          Home<span>loop</span>
+        </h1>
+        <p className="lead">
+          {L(
+            'Visa šeima vienoje programėlėje: kalendorius, pirkiniai, darbai ir kas paims vaikus.',
+            'The whole family in one app: calendar, shopping, chores and who picks up the kids.',
+          )}
+        </p>
+        <WelcomeArt />
+        <h2 className="screen step-title">{L('Prisijunk arba susikurk paskyrą', 'Sign in or create an account')}</h2>
+        <button className="btn google wide" disabled={busy} onClick={() => run(() => backend.signInWithGoogle({ existing: true }))}>
+          <GoogleMark /> {L('Tęsti su Google', 'Continue with Google')}
+        </button>
+        <div className="or" aria-hidden="true">
+          <span>{L('arba', 'or')}</span>
+        </div>
+        <EmailSignIn open />
+        <p className="muted small">
+          {L(
+            'Naujiems nariams paskyra susikuria automatiškai. Ta pačia paskyra kitame telefone iškart pateksi į savo šeimą.',
+            'New here? Your account is created automatically. Sign in with the same account on another phone and your family is there.',
+          )}
+        </p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    )
   }
 
   if (mode === 'create') {
@@ -94,7 +151,15 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
         className="welcome"
         onSubmit={(e) => {
           e.preventDefault()
-          run(async () => onReady((await backend.joinFamily(code)).id))
+          run(async () => {
+            const f = await backend.joinFamily(code)
+            try {
+              localStorage.removeItem(PENDING_CODE)
+            } catch {
+              /* ignore */
+            }
+            onReady(f.id)
+          })
         }}
       >
         <LangPick />
@@ -126,74 +191,38 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
     )
   }
 
+  // Step 2: signed in, no family yet.
   return (
     <div className="welcome">
       <LangPick />
       <h1>
         Home<span>loop</span>
       </h1>
-      <p className="lead">
-        {L(
-          'Visa šeima vienoje programėlėje: kalendorius, pirkiniai, darbai ir kas paims vaikus.',
-          'The whole family in one app: calendar, shopping, chores and who picks up the kids.',
-        )}
-      </p>
-      {accountEmail && (
-        <div className="panel google-note" role="status">
-          <p style={{ margin: 0 }}>
-            {L('Prisijungei kaip', 'You signed in as')} <b>{accountEmail}</b>
-            {L(', bet ši paskyra dar neturi šeimos.', ", but this account doesn't have a family yet.")}
-          </p>
-          <p className="muted small" style={{ margin: '6px 0 10px' }}>
-            {L(
-              'Sukurk naują šeimą arba įvesk šeimos kodą: kitą kartą su šia paskyra iškart pateksi į savo šeimą.',
-              "Create a new family or enter a family code. Next time this account takes you straight to your family.",
-            )}
-          </p>
+      {account && (
+        <p className="signed-in">
+          {L('Prisijungta kaip', 'Signed in as')} <b>{account}</b> ·{' '}
           <button
-            className="link-btn"
+            className="link-btn inline"
             disabled={busy}
             onClick={() =>
               run(async () => {
                 await backend.signOut()
-                setAccountEmail(null)
+                setAccount(null)
               })
             }
           >
-            {L('Prisijungti kita paskyra', 'Use another account')}
+            {L('Atsijungti', 'Sign out')}
           </button>
-        </div>
+        </p>
       )}
-      <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label={L('Visa šeima viename rate', 'The whole family in one loop')}>
-        <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
-        <circle cx="40" cy="45" r="26" fill="#ffb020" />
-        <text x="40" y="52" textAnchor="middle" fontWeight="800" fontSize="20" fill="#14213d">?</text>
-        <circle cx="140" cy="45" r="20" fill="#2f5fd0" />
-        <circle cx="210" cy="45" r="20" fill="#7a4fb8" />
-        <circle cx="280" cy="45" r="20" fill="#138a7e" />
-        <path d="m271 45 6 6 11-12" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <p style={{ margin: '0 0 8px' }}>
-        {L(
-          'Homeloop ne tik saugo sąrašus, bet ir pats organizuoja: jei vaiko paėmimo niekas neprisiėmė, paklausia arčiausiai esančio suaugusiojo, o neprisiimtus darbus teisingai paskirsto.',
-          "Homeloop doesn't just keep lists, it organizes: if nobody has taken a child's pickup, it asks the nearest adult, and it shares out unclaimed chores fairly.",
-        )}
-      </p>
-      <button className="btn wide" onClick={() => setMode('create')}>
-        {L('Sukurti šeimą', 'Create a family')}
+      <h2 className="screen step-title">{L('Kaip pradėsi?', 'How do you want to start?')}</h2>
+      <button className="choice-card" onClick={() => setMode('create')}>
+        <b>{L('Sukurti šeimą', 'Create a family')}</b>
+        <span>{L('Būsi pirmas. Gausi kodą, kurį nusiųsi kitiems.', "You're the first. You'll get a code to send to the others.")}</span>
       </button>
-      {backend.kind === 'supabase' && !accountEmail && (
-        <button
-          className="btn google wide"
-          disabled={busy}
-          onClick={() => run(() => backend.signInWithGoogle({ existing: true }))}
-        >
-          <GoogleMark /> {L('Jau turiu paskyrą: prisijungti su Google', 'I have an account: sign in with Google')}
-      {backend.kind === 'supabase' && !accountEmail && <EmailSignIn />}
-        </button>
-      )}
-      <button className="btn quiet wide" onClick={() => setMode('join')}>
-        {L('Turiu šeimos kodą', 'I have a family code')}
+      <button className="choice-card" onClick={() => setMode('join')}>
+        <b>{L('Turiu šeimos kodą', 'I have a family code')}</b>
+        <span>{L('Kažkas šeimoje jau naudoja Homeloop ir atsiuntė kodą.', 'Someone in your family already uses Homeloop and sent you a code.')}</span>
       </button>
       <button
         className="link-btn"
@@ -208,9 +237,31 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
       >
         {L('Išbandyti su pavyzdine šeima', 'Try it with a sample family')}
       </button>
-      {error && <p className="error" role="alert">{error}</p>}
-      {backend.kind === 'local' && <p className="muted small">{L('Bandomasis režimas: duomenys saugomi tik šioje naršyklėje.', 'Test mode: data is kept only in this browser.')}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {backend.kind === 'local' && (
+        <p className="muted small">{L('Bandomasis režimas: duomenys saugomi tik šioje naršyklėje.', 'Test mode: data is kept only in this browser.')}</p>
+      )}
     </div>
+  )
+}
+
+function WelcomeArt() {
+  return (
+    <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label={L('Visa šeima viename rate', 'The whole family in one loop')}>
+      <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
+      <circle cx="40" cy="45" r="26" fill="#ffb020" />
+      <text x="40" y="52" textAnchor="middle" fontWeight="800" fontSize="20" fill="#14213d">
+        ?
+      </text>
+      <circle cx="140" cy="45" r="20" fill="#2f5fd0" />
+      <circle cx="210" cy="45" r="20" fill="#7a4fb8" />
+      <circle cx="280" cy="45" r="20" fill="#138a7e" />
+      <path d="m271 45 6 6 11-12" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
