@@ -184,7 +184,13 @@ async function sendPush(target, message, keys, contact) {
 var CONTACT = "mailto:kornelijus.bag@gmail.com";
 var TIME_ZONE = "Europe/Vilnius";
 var MIN2 = 6e4;
-var sb = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), {
+function serverKey() {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+  return keys.default ?? Object.values(keys)[0];
+}
+var sb = createClient(Deno.env.get("SUPABASE_URL"), serverKey(), {
   auth: { persistSession: false }
 });
 var at = (iso) => new Date(iso).toLocaleTimeString("lt-LT", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });

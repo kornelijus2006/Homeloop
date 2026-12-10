@@ -22,7 +22,15 @@ const CONTACT = 'mailto:kornelijus.bag@gmail.com'
 const TIME_ZONE = 'Europe/Vilnius'
 const MIN = 60_000
 
-const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+// The server key Supabase gives every function: the legacy service-role key, or one of the newer secret keys.
+function serverKey(): string {
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (legacy) return legacy
+  const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}') as Record<string, string>
+  return keys.default ?? Object.values(keys)[0]
+}
+
+const sb = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), {
   auth: { persistSession: false },
 })
 
