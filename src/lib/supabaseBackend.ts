@@ -88,6 +88,9 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       return data.user.id
     },
     async leaveFamily() {
+      const fid = localStorage.getItem(FAMILY_KEY)
+      // Best effort: the family is forgotten on this phone either way.
+      if (fid) await sb.rpc('leave_family', { p_family: fid }).then(() => {}, () => {})
       localStorage.removeItem(FAMILY_KEY)
     },
     async load(fid): Promise<Snapshot> {

@@ -188,6 +188,14 @@ begin
   return f;
 end $$;
 
+-- Leaving a family: this account stops belonging to it, so signing in again (e.g. with Google) won't bring it back.
+create or replace function leave_family(p_family uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update members set user_id = null where family_id = p_family and user_id = auth.uid();
+  delete from memberships where family_id = p_family and user_id = auth.uid();
+end $$;
+
 -- Points are added on the server so two phones can't overwrite each other's total.
 create or replace function add_points(p_member uuid, p_points integer) returns void
 language plpgsql security invoker set search_path = public as $$
@@ -210,7 +218,7 @@ begin
   return true;
 end $$;
 
-grant execute on function create_family(text), join_family(text), add_points(uuid, integer), settle_payout(uuid, text, uuid) to authenticated;
+grant execute on function create_family(text), join_family(text), leave_family(uuid), add_points(uuid, integer), settle_payout(uuid, text, uuid) to authenticated;
 
 -- New Supabase projects don't give the API roles access to tables made in SQL; row-level security above still decides which rows.
 grant usage on schema public to anon, authenticated;
