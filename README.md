@@ -9,7 +9,6 @@ Skirtumas nuo kitų šeimos programėlių: Homeloop ne tik saugo sąrašus, bet 
 - **Kas paims?** Jei paėmimo niekas neprisiėmė likus valandai, Homeloop paklausia arčiausiai esančio suaugusiojo. Prašymas ateina pranešimu net su užrakintu telefonu. „Negaliu“ arba 10 min. tylos → klausiamas kitas pagal atstumą. Niekas negali → aliarmas visiems. Sutikusiam primenama valandą prieš.
 - **Teisingas darbų paskirstymas.** Neprisiimtus darbus Homeloop atiduoda tam, kas tuo metu turi mažiausiai darbų.
 
-Sukurta IT109 perlaikymui (Unfair Weekend taisyklės), 2026-12-10 – 2026-12-15.
 
 ## Ką moka
 
