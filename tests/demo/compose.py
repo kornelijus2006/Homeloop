@@ -1,8 +1,13 @@
 """
-Builds demo.mp4 from the recording: per scene two phones side by side, the scene's title above,
-each phone's owner below. 1920x1080, 30 fps, H.264.
+Builds the demo videos from the recordings: per scene two phones side by side (or one, for the map),
+the scene's title above, each phone's owner below. 1920x1080, 30 fps, H.264.
 
-  python3 tests/demo/compose.py [rec_dir] [out.mp4]
+  python3 tests/demo/compose.py [demo_dir]
+
+Reads demo_dir/scenes.json (record.py), demo_dir/more/scenes.json (record_more.py) and the map
+frames in demo_dir/map/ (taken from a real browser, where the map tiles load). Writes:
+  demo_dir/demo-full.mp4   every scene
+  demo_dir/demo-pitch.mp4  the scenes that fit a 3-minute pitch
 """
 import json
 import subprocess
@@ -10,8 +15,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
-REC = sys.argv[1] if len(sys.argv) > 1 else "/tmp/homeloop-demo"
-OUT = sys.argv[2] if len(sys.argv) > 2 else f"{REC}/demo.mp4"
+D = sys.argv[1] if len(sys.argv) > 1 else "/tmp/homeloop-demo"
 FONT_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 FONT_M = "/usr/share/fonts/opentype/inter/Inter-Medium.otf"
 W, H = 1920, 1080
@@ -19,57 +23,132 @@ PH_H = 860  # phone height on screen
 PH_W = round(PH_H * 780 / 1688 / 2) * 2
 GAP = 120
 BG = "0x14213d"
-HOLD = 1.2  # extra seconds on each scene's last frame, so it can be read
-# Longer holds where the voice-over needs more time (scene index -> seconds): the pickup question is the key moment.
-HOLDS = {3: 6.0}
+HOLD = 1.2  # seconds on each scene's last frame, so it can be read
+Y = 140
+ROLE = {"Tėtis": "Tėtis", "Mama": "Mama", "Lukas": "Lukas (sūnus)", "Gabija": "Gabija (dukra)"}
 
-# Rounded phone corners: an alpha mask
 mask = Image.new("L", (PH_W, PH_H), 0)
 ImageDraw.Draw(mask).rounded_rectangle([0, 0, PH_W - 1, PH_H - 1], radius=38, fill=255)
-mask.save(f"{REC}/mask.png")
-
-ROLE = {"Tėtis": "Tėtis", "Mama": "Mama", "Lukas": "Lukas (sūnus)", "Gabija": "Gabija (dukra)"}
+mask.save(f"{D}/mask.png")
 
 
 def esc(t: str) -> str:
     return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace(",", "\\,")
 
 
-scenes = json.load(open(f"{REC}/scenes.json"))
-parts = []
-x_left = (W - 2 * PH_W - GAP) // 2
-x_right = x_left + PH_W + GAP
-y = 140
-for i, s in enumerate(scenes):
-    out = f"{REC}/scene{i}.mp4"
-    n = f"{i + 1}. "
-    length = s["length"]
-    hold = HOLDS.get(i, HOLD)
-    f = (
-        f"color=c={BG}:s={W}x{H}:r=30:d={length + hold}[bg];"
-        f"[0:v]trim=start={s['left_from']:.2f}:duration={length:.2f},setpts=PTS-STARTPTS,scale={PH_W}:{PH_H},fps=30,"
-        f"tpad=stop_mode=clone:stop_duration={hold}[l0];"
-        f"[1:v]trim=start={s['right_from']:.2f}:duration={length:.2f},setpts=PTS-STARTPTS,scale={PH_W}:{PH_H},fps=30,"
-        f"tpad=stop_mode=clone:stop_duration={hold}[r0];"
-        "[2:v]format=gray,loop=-1:size=1,setpts=N/30/TB[m1];[3:v]format=gray,loop=-1:size=1,setpts=N/30/TB[m2];"
-        "[l0][m1]alphamerge[l];[r0][m2]alphamerge[r];"
-        f"[bg][l]overlay={x_left}:{y}:shortest=1[a];[a][r]overlay={x_right}:{y}:shortest=1[b];"
-        f"[b]drawtext=fontfile={FONT_B}:text='{esc(n + s['title'])}':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=52,"
-        f"drawtext=fontfile={FONT_M}:text='{esc(ROLE[s['left']])}':fontcolor=0xffb020:fontsize=34:x={x_left}+({PH_W}-text_w)/2:y={y + PH_H + 22},"
-        f"drawtext=fontfile={FONT_M}:text='{esc(ROLE[s['right']])}':fontcolor=0xffb020:fontsize=34:x={x_right}+({PH_W}-text_w)/2:y={y + PH_H + 22},"
-        f"fade=t=in:st=0:d=0.3,fade=t=out:st={length + hold - 0.3:.2f}:d=0.3,format=yuv420p[v]"
-    )
-    cmd = [
-        "ffmpeg", "-y", "-loglevel", "error",
-        "-i", s["left_file"], "-i", s["right_file"], "-i", f"{REC}/mask.png", "-i", f"{REC}/mask.png",
-        "-filter_complex", f, "-map", "[v]", "-t", f"{length + hold:.2f}",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", out,
-    ]
-    subprocess.run(cmd, check=True)
-    parts.append(out)
-    print("scene", i + 1, "ok")
+def text(t, font, size, color, x, y):
+    return f"drawtext=fontfile={font}:text='{esc(t)}':fontcolor={color}:fontsize={size}:x={x}:y={y}"
 
-with open(f"{REC}/parts.txt", "w") as fh:
-    fh.write("".join(f"file '{p}'\n" for p in parts))
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{REC}/parts.txt", "-c", "copy", OUT], check=True)
-print("WROTE", OUT)
+
+def encode(inputs, graph, length, out):
+    cmd = ["ffmpeg", "-y", "-loglevel", "error"]
+    for i in inputs:
+        cmd += ["-i", i]
+    cmd += ["-filter_complex", graph, "-map", "[v]", "-t", f"{length:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", out]
+    subprocess.run(cmd, check=True)
+
+
+def phone_in(idx, start, length, hold, label):
+    return (
+        f"[{idx}:v]trim=start={start:.2f}:duration={length:.2f},setpts=PTS-STARTPTS,scale={PH_W}:{PH_H},fps=30,"
+        f"tpad=stop_mode=clone:stop_duration={hold}[{label}0];"
+    )
+
+
+def pair(s, title, out, hold=HOLD):
+    length = s["length"]
+    total = length + hold
+    xl = (W - 2 * PH_W - GAP) // 2
+    xr = xl + PH_W + GAP
+    g = (
+        f"color=c={BG}:s={W}x{H}:r=30:d={total}[bg];"
+        + phone_in(0, s["left_from"], length, hold, "l")
+        + phone_in(1, s["right_from"], length, hold, "r")
+        + "[2:v]format=gray,loop=-1:size=1,setpts=N/30/TB[m1];[3:v]format=gray,loop=-1:size=1,setpts=N/30/TB[m2];"
+        "[l0][m1]alphamerge[l];[r0][m2]alphamerge[r];"
+        f"[bg][l]overlay={xl}:{Y}:shortest=1[a];[a][r]overlay={xr}:{Y}:shortest=1[b];[b]"
+        + ",".join([
+            text(title, FONT_B, 46, "white", "(w-text_w)/2", 52),
+            text(ROLE[s["left"]], FONT_M, 34, "0xffb020", f"{xl}+({PH_W}-text_w)/2", Y + PH_H + 22),
+            text(ROLE[s["right"]], FONT_M, 34, "0xffb020", f"{xr}+({PH_W}-text_w)/2", Y + PH_H + 22),
+        ])
+        + f",fade=t=in:st=0:d=0.3,fade=t=out:st={total - 0.3:.2f}:d=0.3,format=yuv420p[v]"
+    )
+    encode([s["left_file"], s["right_file"], f"{D}/mask.png", f"{D}/mask.png"], g, total, out)
+    return total
+
+
+def map_scene(title, out):
+    """The map, from still frames of a real browser: overview, Tėtis, Lukas, everyone again."""
+    shots = [("1-all", 3.0), ("2-fly", 0.5), ("3-tetis", 3.0), ("4-lukas", 3.0), ("1-all", 2.5)]
+    inputs, chain = [], ""
+    for i, (name, dur) in enumerate(shots):
+        inputs.append(f"{D}/map/{name}.png")
+        chain += (
+            f"[{i}:v]scale={PH_W}:{PH_H}:force_original_aspect_ratio=increase,crop={PH_W}:{PH_H},"
+            f"loop=-1:size=1,setpts=N/30/TB,trim=duration={dur},fps=30,format=yuv420p[s{i}];"
+        )
+    # Cross-fade the stills into one phone clip
+    xf, prev, t = "", "s0", shots[0][1]
+    for i in range(1, len(shots)):
+        d = 0.35
+        xf += f"[{prev}][s{i}]xfade=transition=fade:duration={d}:offset={t - d:.2f}[x{i}];"
+        prev, t = f"x{i}", t + shots[i][1] - d
+    total = t + HOLD
+    m = len(shots)
+    x = (W - PH_W) // 2
+    g = (
+        chain + xf
+        + f"[{prev}]tpad=stop_mode=clone:stop_duration={HOLD}[p0];"
+        f"[{m}:v]format=gray,loop=-1:size=1,setpts=N/30/TB[mk];[p0][mk]alphamerge[p];"
+        f"color=c={BG}:s={W}x{H}:r=30:d={total}[bg];[bg][p]overlay={x}:{Y}:shortest=1[b];[b]"
+        + ",".join([
+            text(title, FONT_B, 46, "white", "(w-text_w)/2", 52),
+            text("Mama", FONT_M, 34, "0xffb020", f"{x}+({PH_W}-text_w)/2", Y + PH_H + 22),
+            text("Vietą mato tik šeima.", FONT_M, 30, "0xc9d1e0", f"{x + PH_W + 70}", Y + PH_H // 2 - 40),
+            text("Saugoma tik paskutinė vieta.", FONT_M, 30, "0xc9d1e0", f"{x + PH_W + 70}", Y + PH_H // 2 + 5),
+        ])
+        + f",fade=t=in:st=0:d=0.3,fade=t=out:st={total - 0.3:.2f}:d=0.3,format=yuv420p[v]"
+    )
+    encode(inputs + [f"{D}/mask.png"], g, total, out)
+    return total
+
+
+first = json.load(open(f"{D}/scenes.json"))
+more = json.load(open(f"{D}/more/scenes.json"))
+# (key, recorded scene, title, hold on the last frame)
+PLAN = [
+    ("family", first[0], "Tėtis sukuria šeimą, Mama prisijungia su kodu", HOLD),
+    ("lists", first[1], "Lapeliai ir pirkiniai – gyvai visuose telefonuose", HOLD),
+    ("calendar", first[2], "Bendras kalendorius", HOLD),
+    ("map", None, "Kur visi – gyvas šeimos žemėlapis", HOLD),
+    ("ask", first[3], "Kas paims? Homeloop klausia arčiausiai esančio", 6.0),
+    ("nobody", more[0], "Tėtis neatsako 10 min. – klausiama Mamos, tada aliarmas", HOLD),
+    ("words", more[1], "Vieta be adreso („pas močiutę“) – klausiami visi suaugę", HOLD),
+    ("remind", more[2], "Priminimas valandą prieš tam, kas sutiko paimti", HOLD),
+    ("child", first[4], "Vaikas pats paprašo, kad jį paimtų", HOLD),
+    ("chores", first[5], "Darbai: vaikas pažymi, tėvai patvirtina, taškai", HOLD),
+    ("fair", more[3], "Niekam nepaskirti darbai – Homeloop paskirsto teisingai", HOLD),
+    ("pocket", first[6], "Kišenpinigiai: 100 taškų = 10 €", HOLD),
+    ("language", first[7], "Šeima, pranešimai ir kalba", HOLD),
+]
+PITCH = ["family", "lists", "map", "ask", "nobody", "child", "chores", "pocket"]
+
+clips, lengths = {}, {}
+for key, src, title, hold in PLAN:
+    out = f"{D}/clip-{key}.mp4"
+    lengths[key] = map_scene(title, out) if key == "map" else pair(src, title, out, hold)
+    clips[key] = out
+    print(f"{key:9s} {lengths[key]:5.1f} s")
+
+
+def join(keys, out):
+    with open(f"{out}.txt", "w") as fh:
+        fh.write("".join(f"file '{clips[k]}'\n" for k in keys))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{out}.txt", "-c", "copy", out], check=True)
+    print("WROTE", out, round(sum(lengths[k] for k in keys), 1), "s")
+
+
+join([k for k, *_ in PLAN], f"{D}/demo-full.mp4")
+join(PITCH, f"{D}/demo-pitch.mp4")
+json.dump({k: round(v, 1) for k, v in lengths.items()}, open(f"{D}/lengths.json", "w"), indent=1)
