@@ -5,7 +5,9 @@ import { backend } from './lib/config'
 import { hhmm } from './lib/format'
 import type { Member } from './lib/types'
 import type { Tab } from './Today'
-import { Avatar } from './ui'
+import { Avatar, icons } from './ui'
+import { ArtCalendar, Hero } from './art'
+import { googleCalendarUrl } from './lib/gcal'
 
 const weekdays = () => L('Pr An Tr Kt Pn Št Sk', 'Mon Tue Wed Thu Fri Sat Sun').split(' ')
 
@@ -73,6 +75,18 @@ export function Calendar({ snap, me, now, go }: Props) {
                     <span className="chip all">{L('Visa šeima', 'Whole family')}</span>
                   )}
                 </span>
+                <span className="ev-actions">
+                  <a
+                    className="gcal"
+                    href={googleCalendarUrl(e, (people.length ? people.map((p) => p.name).join(', ') : L('Visa šeima', 'Whole family')) + ' · Homeloop')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={L(`Į Google kalendorių: ${e.title}`, `Add to Google Calendar: ${e.title}`)}
+                  >
+                    {icons.calAdd}
+                    {L('Į Google kalendorių', 'Add to Google Calendar')}
+                  </a>
+                </span>
               </span>
               <button className="x" aria-label={L(`Ištrinti: ${e.title}`, `Delete: ${e.title}`)} onClick={() => backend.deleteEvent(e.id)}>
                 ×
@@ -113,9 +127,10 @@ export function Calendar({ snap, me, now, go }: Props) {
 
   return (
     <>
+      <Hero title={L('Kalendorius', 'Calendar')} art={<ArtCalendar />} sub={L('Visos šeimos savaitė vienoje vietoje', "The whole family's week in one place")} />
       <div className="cal-head">
-        <h2 className="screen">{L('Kalendorius', 'Calendar')}</h2>
-        <div className="row" style={{ flex: 'none' }}>
+        <span />
+        <div className="row" style={{ flex: 'none', marginBottom: 8 }}>
           <button className="btn quiet sm" aria-label={L('Ankstesnė savaitė', 'Previous week')} onClick={() => setDay(addDays(day, -7))}>
             ‹
           </button>
