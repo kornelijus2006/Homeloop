@@ -1,4 +1,5 @@
 import { both, L, lang } from './lib/i18n'
+import { ArtPickup, Hero } from './art'
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { backend } from './lib/config'
@@ -31,7 +32,11 @@ export function Pickups({ snap, me, now }: Props) {
 
   return (
     <>
-      <h2 className="screen">{me.role === 'parent' ? L('Kas paims?', 'Who picks up?') : L('Kas mane paims?', 'Who picks me up?')}</h2>
+      <Hero
+        title={me.role === 'parent' ? L('Kas paims?', 'Who picks up?') : L('Kas mane paims?', 'Who picks me up?')}
+        art={<ArtPickup />}
+        sub={L('Jei niekas neprisiima, Homeloop pats paklausia arčiausio', 'If nobody takes it, Homeloop asks the nearest adult')}
+      />
       {visible.length === 0 && (
         <div className="empty">
           {me.role === 'parent'

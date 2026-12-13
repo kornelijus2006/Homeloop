@@ -1,4 +1,5 @@
 import { both, L } from './lib/i18n'
+import { ArtChores, Hero } from './art'
 import { useState } from 'react'
 import type { Snapshot } from './lib/backend'
 import { fairAssign, isDone, isPending, load } from './lib/chores'
@@ -44,7 +45,7 @@ export function Chores({ snap, me, now }: Props) {
 
   return (
     <>
-      <h2 className="screen">{L('Darbai', 'Chores')}</h2>
+      <Hero title={L('Darbai', 'Chores')} art={<ArtChores />} sub={L('Taškai už atliktus darbus virsta kišenpinigiais', 'Points for done chores turn into pocket money')} />
 
       {isParent && toCheck.length > 0 && (
         <section className="to-check" aria-labelledby="to-check">

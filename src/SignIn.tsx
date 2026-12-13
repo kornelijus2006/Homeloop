@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ArtHome } from './art'
 import { backend } from './lib/config'
 import { L } from './lib/i18n'
 import { takeGoogleError } from './lib/oauth'
@@ -27,7 +28,9 @@ export function SignIn() {
           'The whole family in one app: calendar, shopping, chores and who picks up the kids.',
         )}
       </p>
-      <WelcomeArt />
+      <div className="art-card">
+        <ArtHome className="welcome-art" />
+      </div>
       <h2 className="screen step-title">{L('Prisijunk arba susikurk paskyrą', 'Sign in or create an account')}</h2>
       <button
         className="btn google wide"
@@ -61,21 +64,5 @@ export function SignIn() {
         </p>
       )}
     </div>
-  )
-}
-
-function WelcomeArt() {
-  return (
-    <svg className="welcome-art" viewBox="0 0 320 90" role="img" aria-label={L('Visa šeima viename rate', 'The whole family in one loop')}>
-      <line x1="40" y1="45" x2="280" y2="45" stroke="#dde2ea" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" />
-      <circle cx="40" cy="45" r="26" fill="#ffb020" />
-      <text x="40" y="52" textAnchor="middle" fontWeight="800" fontSize="20" fill="#14213d">
-        ?
-      </text>
-      <circle cx="140" cy="45" r="20" fill="#2f5fd0" />
-      <circle cx="210" cy="45" r="20" fill="#7a4fb8" />
-      <circle cx="280" cy="45" r="20" fill="#138a7e" />
-      <path d="m271 45 6 6 11-12" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }

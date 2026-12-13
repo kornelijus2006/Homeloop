@@ -18,7 +18,7 @@ export function Notes({ snap, me }: { snap: Snapshot; me: Member }) {
   const notes = [...snap.notes].sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
-    <section aria-labelledby="fridge">
+    <section className="notes-panel" aria-labelledby="fridge">
       <h3 className="group" id="fridge">
         {L('Šaldytuvo lapeliai', 'Fridge notes')}
       </h3>

@@ -12,6 +12,7 @@ import type { Snapshot } from './lib/backend'
 import { distanceKm } from './lib/escalation'
 import { km, relative } from './lib/format'
 import { L as tr } from './lib/i18n'
+import { ArtMap, Hero } from './art'
 import type { LocationState } from './lib/useLiveLocation'
 import type { Member } from './lib/types'
 import { Avatar } from './ui'
@@ -166,7 +167,7 @@ export function MapView({ snap, me, locState }: Props) {
 
   return (
     <>
-      <h2 className="screen">{tr('Kur visi', 'Where is everyone')}</h2>
+      <Hero title={tr('Kur visi', 'Where is everyone')} art={<ArtMap />} sub={tr('Vieta matoma tik šeimai ir tik kai pats įjungi', 'Only your family sees it, and only when you turn it on')} />
       <div className="map-card">
         <div className="map" ref={box} role="application" aria-label={tr('Šeimos žemėlapis', 'Family map')} />
         <p className={'loc-status ' + locState} role="status">

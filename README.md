@@ -17,7 +17,8 @@ Skirtumas nuo kitų šeimos programėlių: Homeloop ne tik saugo sąrašus, bet 
 | Prisijungimas | Pirmas ekranas: Google arba el. pašto nuoroda. Tada „Sukurti šeimą“ arba „Turiu šeimos kodą“. Ta pačia paskyra kitame telefone iškart atsidaro ta pati šeima |
 | Kas paims | Paėmimą prideda suaugęs bet kuriai dienai; vaikas gali pats paprašyti, kad jį paimtų. Paimti gali tik suaugę. Vieta – adresas iš paieškos arba tiesiog žodžiai („pas močiutę“): be adreso klausiami visi suaugę iš karto |
 | Darbai | Tik suaugę prideda darbus. Vaiko „atlikta“ laukia tėvų patvirtinimo, tada skiriami taškai. 100 tšk. = 10 € (kursą keičia tėvai), vaikas prašo išmokos, tėvai pažymi „Išmokėjau“ |
-| Kalendorius, pirkiniai, lapeliai | Bendri visai šeimai, keičiasi gyvai visuose telefonuose |
+| Pirkiniai | Bendras sąrašas, keičiasi gyvai visuose telefonuose; nupirkta prekė nubraukiama visiems. **Įklijuoti sąrašą**: tekstas iš Viber/WhatsApp ar TXT/CSV failas išskaidomas į prekes, pasikartojančios pažymimos. **Nuskaityti sąrašą**: popierinio sąrašo nuotrauka perskaitoma pačiame telefone (Tesseract, lietuvių kalba), nuotrauka niekur nesiunčiama. Prieš pridedant viską galima peržiūrėti ir pataisyti |
+| Kalendorius, lapeliai | Bendri visai šeimai. Kiekvieną įvykį vienu paspaudimu galima įsidėti į savo Google kalendorių (be prieigos prie paskyros) |
 | Kur visi | Gyva vieta žemėlapyje, kol programėlė atidaryta; saugoma tik paskutinė vieta |
 | Pranešimai | Serveris kas minutę tikrina paėmimus ir siunčia Web Push pranešimus (iPhone – kai Homeloop pridėtas į pradžios ekraną) |
 | Kalbos | Lietuvių ir anglų; kiekvienas telefonas renkasi savo. Šeimos įrašai rodomi skaitytojo kalba |
@@ -38,8 +39,8 @@ Skirtumas nuo kitų šeimos programėlių: Homeloop ne tik saugo sąrašus, bet 
 
 ## Kaip patikrinta
 
-- **62 testai** (`npm test`): paėmimų taisyklės, darbai, kišenpinigiai, datos ir kalbos, prisijungimo klaidos, pranešimų šifravimas (patikrintas su etalonine `http_ece` ir `jose` bibliotekomis).
-- **8 naršyklės testai** (`tests/e2e_*.py`, Playwright): du skirtukai elgiasi kaip du šeimos telefonai. Šeimos kūrimas ir prisijungimas su kodu, sinchronizacija, klausimų eilė, vieta be adreso, darbų patvirtinimas, kišenpinigiai, adresų paieška, anglų kalba.
+- **71 testas** (`npm test`): paėmimų taisyklės, darbai, kišenpinigiai, datos ir kalbos, prisijungimo klaidos, sąrašų skaidymas (Viber, sąrašai su punktais, CSV), Google kalendoriaus nuoroda, pranešimų šifravimas (patikrintas su etalonine `http_ece` ir `jose` bibliotekomis).
+- **9 naršyklės testai** (`tests/e2e_*.py`, Playwright): du skirtukai elgiasi kaip du šeimos telefonai. Šeimos kūrimas ir prisijungimas su kodu, sinchronizacija, klausimų eilė, vieta be adreso, darbų patvirtinimas, kišenpinigiai, adresų paieška, anglų kalba, sąrašo įklijavimas ir popierinio sąrašo nuotraukos nuskaitymas.
 - **Serverio testas** (`npm run test:tick`): funkcija `tick` su netikra duomenų baze ir pranešimų paslauga. Klausia arčiausio, po 10 min. kito, aliarmas, priminimas, kalba pagal telefoną, jokių dvigubų pranešimų.
 - Kiekvienas `git push` paleidžia testus ir įkelia svetainę (GitHub Actions). Gyvai išbandyta telefone.
 
@@ -69,7 +70,7 @@ Adresas su `?local` visada naudoja vietinį režimą (be paskyrų).
 
 ## Technologijos
 
-React + TypeScript + Vite, Leaflet + MapLibre (OpenFreeMap žemėlapiai), Nominatim adresų paieška, Supabase (Postgres, RLS, Realtime, Auth, Edge Functions, pg_cron), Web Push, Vitest, Playwright. Talpinama GitHub Pages.
+React + TypeScript + Vite, Leaflet + MapLibre (OpenFreeMap žemėlapiai), Nominatim adresų paieška, Tesseract.js (teksto atpažinimas telefone), Supabase (Postgres, RLS, Realtime, Auth, Edge Functions, pg_cron), Web Push, Vitest, Playwright. Talpinama GitHub Pages.
 
 ## AI naudojimas
 

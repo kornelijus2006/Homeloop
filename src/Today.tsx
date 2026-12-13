@@ -4,6 +4,8 @@ import { isDone } from './lib/chores'
 import { hhmm, relative } from './lib/format'
 import type { Member } from './lib/types'
 import { Notes } from './Notes'
+import { ArtPickup } from './art'
+import { Avatar, icons } from './ui'
 
 export type Tab = 'today' | 'calendar' | 'list' | 'chores' | 'map' | 'pickups' | 'family'
 
@@ -44,23 +46,69 @@ export function Today({ snap, me, now, go }: Props) {
     }
   })()
 
+  const statusText = (() => {
+    if (!next) return ''
+    switch (next.status) {
+      case 'nobody':
+        return L('Niekas nepaims!', 'Nobody will pick up!')
+      case 'asking':
+        return L('Klausiame, kas paims', 'Asking who can pick up')
+      case 'open':
+        return L('Dar niekas neprisiėmė', 'Nobody has taken it yet')
+      default:
+        return L(`Paims ${name(next.claimed_by)}`, `${name(next.claimed_by)} picks up`)
+    }
+  })()
+  const others = snap.members.filter((m) => m.id !== me.id)
+
   return (
     <>
-      <h2 className="screen">{L('Labas', 'Hi')}, {me.name}</h2>
-      <p className="muted" style={{ marginTop: -10 }}>{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+      <div className="today-head">
+        <div>
+          <p className="date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+          <h2 className="screen">
+            {L('Labas', 'Hi')}, {me.name}
+          </h2>
+        </div>
+        <div className="faces" aria-label={L('Šeima', 'Family')}>
+          {others.slice(0, 4).map((m) => (
+            <Avatar key={m.id} m={m} />
+          ))}
+          {others.length > 4 && <span className="av more">+{others.length - 4}</span>}
+        </div>
+      </div>
 
-      <button className={'tile ' + (next?.status ?? '')} onClick={() => go('pickups')}>
-        <span className="tile-label">{L('Kas paims', 'Who picks up')}</span>
-        <b>{pickupText}</b>
-        {next && <span className="muted small">{relative(Date.parse(next.pickup_at), now)} · {next.place_name}</span>}
+      <button className={'tile pickup-hero ' + (next?.status ?? '')} onClick={() => go('pickups')} aria-label={L('Kas paims: ', 'Who picks up: ') + pickupText}>
+        <span className="ph-body">
+          <span className="tile-label">{L('Kas paims?', 'Who picks up?')}{next ? ' · ' + relative(Date.parse(next.pickup_at), now) : ''}</span>
+          {next ? (
+            <>
+              <span className="ph-time">
+                {hhmm(next.pickup_at)}
+                <span>{name(next.child_id)}</span>
+              </span>
+              <span className="ph-place">{next.place_name}</span>
+              <span className={'pill ' + next.status}>
+                <span className="dot" aria-hidden="true" />
+                {statusText}
+              </span>
+            </>
+          ) : (
+            <span className="none">{L('Paėmimų šiandien nėra.', 'No pickups today.')}</span>
+          )}
+        </span>
+        <ArtPickup />
       </button>
 
       <button className="tile" onClick={() => go('calendar')}>
-        <span className="tile-label">{L('Šiandien kalendoriuje', 'Today in the calendar')}</span>
+        <span className="tile-label">
+          {icons.calendar}
+          {L('Šiandien kalendoriuje', 'Today in the calendar')}
+        </span>
         {todayEvents.length ? (
           todayEvents.slice(0, 3).map((e) => (
-            <span key={e.id}>
-              <b className="t">{hhmm(e.starts_at)}</b> {e.title}
+            <span key={e.id} className="ev-line">
+              <b className="t">{hhmm(e.starts_at)}</b> <span>{e.title}</span>
             </span>
           ))
         ) : (
@@ -70,12 +118,18 @@ export function Today({ snap, me, now, go }: Props) {
 
       <div className="tiles">
         <button className="tile" onClick={() => go('chores')}>
-          <span className="tile-label">{L('Mano darbai', 'My chores')}</span>
+          <span className="tile-label">
+            {icons.chores}
+            {L('Mano darbai', 'My chores')}
+          </span>
           <b className="big">{myChores.length}</b>
           <span className="muted small">{myChores.slice(0, 2).map((c) => c.title).join(', ') || L('Viskas atlikta', 'All done')}</span>
         </button>
         <button className="tile" onClick={() => go('list')}>
-          <span className="tile-label">{L('Pirkiniai', 'Shopping')}</span>
+          <span className="tile-label">
+            {icons.list}
+            {L('Pirkiniai', 'Shopping')}
+          </span>
           <b className="big">{list.length}</b>
           <span className="muted small">{list.slice(0, 3).map((i) => i.name.toLowerCase()).join(', ') || L('Nieko netrūksta', 'Nothing needed')}</span>
         </button>

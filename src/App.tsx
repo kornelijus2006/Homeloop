@@ -228,7 +228,14 @@ export default function App() {
     <div className="app">
       <header className="top">
         <h1 className="wordmark">
-          Home<span>loop</span>
+          <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M6 15 16 7l10 8v9.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 6 24.5z" fill="none" stroke="#ffb020" strokeWidth="3" strokeLinejoin="round" />
+            <circle cx="13" cy="20" r="2.4" fill="#34c3a9" />
+            <circle cx="19.5" cy="20" r="2.4" fill="#ff7a59" />
+          </svg>
+          <span className="wm">
+            Home<span>loop</span>
+          </span>
         </h1>
         <button className="me" onClick={() => setTab('family')} aria-label={L(`Tu esi ${me.name}. Atidaryti šeimą`, `You are ${me.name}. Open family`)}>
           <Avatar m={me} />
@@ -285,7 +292,7 @@ export default function App() {
             {icon}
             {label}
             {n > 0 && (
-              <span className="badge" style={id === 'today' ? undefined : { background: 'var(--ink)' }}>
+              <span className="badge" style={id === 'today' ? undefined : { background: 'var(--surface-3)' }}>
                 {n}
               </span>
             )}

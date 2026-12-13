@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ArtHome } from './art'
 import { backend } from './lib/config'
 import { seedSampleFamily } from './lib/seed'
 import type { Member, Role } from './lib/types'
@@ -172,14 +173,27 @@ export function Welcome({ onReady, initialCode }: WelcomeProps) {
           </button>
         </p>
       )}
+      <div className="art-card">
+        <ArtHome className="welcome-art" />
+      </div>
       <h2 className="screen step-title">{L('Kaip pradėsi?', 'How do you want to start?')}</h2>
       <button className="choice-card" onClick={() => setMode('create')}>
+        <span className="cc-icon" style={{ background: 'rgba(255,176,32,.16)', color: '#ffb020' }} aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" /><path d="M12 11v6M9 14h6" /></svg>
+        </span>
+        <span className="cc-text">
         <b>{L('Sukurti šeimą', 'Create a family')}</b>
         <span>{L('Būsi pirmas. Gausi kodą, kurį nusiųsi kitiems.', "You're the first. You'll get a code to send to the others.")}</span>
+        </span>
       </button>
       <button className="choice-card" onClick={() => setMode('join')}>
+        <span className="cc-icon" style={{ background: 'rgba(52,195,169,.16)', color: '#34c3a9' }} aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="12" r="3.5" /><path d="M11.5 12H21M17 12v3M20 12v2" /></svg>
+        </span>
+        <span className="cc-text">
         <b>{L('Turiu šeimos kodą', 'I have a family code')}</b>
         <span>{L('Kažkas šeimoje jau naudoja Homeloop ir atsiuntė kodą.', 'Someone in your family already uses Homeloop and sent you a code.')}</span>
+        </span>
       </button>
       <button
         className="link-btn"
