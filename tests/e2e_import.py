@@ -66,7 +66,18 @@ with sync_playwright() as p:
     expect(pg.locator(".item", has_text="Kiaušiniai")).to_have_count(1)
     print("OK photo of a paper list read and added")
 
-    # 3. Google Calendar link on an event.
+    # 3. Bought items disappear at once; a wrong tap can be put back.
+    pg.get_by_role("button", name="Nupirkta: Varškė").click()
+    expect(pg.locator(".item", has_text="Varškė")).to_have_count(0)
+    expect(pg.locator(".undo")).to_contain_text("Varškė")
+    pg.get_by_role("button", name="Nupirkta: Bananai").click()
+    expect(pg.locator(".item", has_text="Bananai")).to_have_count(0)
+    pg.locator(".undo").get_by_role("button", name="Grąžinti").click()
+    expect(pg.locator(".item", has_text="Bananai")).to_have_count(1)
+    expect(pg.locator(".item", has_text="Varškė")).to_have_count(0)
+    print("OK bought items vanish; undo puts one back")
+
+    # 4. Google Calendar link on an event.
     pg.get_by_role("navigation").get_by_role("button", name="Kalendorius").click()
     link = pg.get_by_role("link", name=re.compile("^Į Google kalendorių")).first
     url = urlparse(link.get_attribute("href"))

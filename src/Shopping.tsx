@@ -11,10 +11,11 @@ export function Shopping({ snap, me }: { snap: Snapshot; me: Member }) {
   const [text, setText] = useState('')
   const [importing, setImporting] = useState<null | { mode: 'paste' } | { mode: 'photo'; file: File }>(null)
   const photoRef = useRef<HTMLInputElement>(null)
+  const [undo, setUndo] = useState<null | { name: string; added_by: string | null }>(null)
+  const undoTimer = useRef<number | undefined>(undefined)
   const member = (id: string | null) => snap.members.find((m) => m.id === id)
   const name = (id: string | null) => member(id)?.name ?? ''
   const todo = snap.items.filter((i) => !i.done).sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const done = snap.items.filter((i) => i.done)
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -32,20 +33,23 @@ export function Shopping({ snap, me }: { snap: Snapshot; me: Member }) {
     await backend.log(snap.family.id, 'list', both(`${me.name} įdėjo į pirkinius: ${list}.`, `${me.name} added to shopping: ${list}.`))
   }
 
-  const total = todo.length + done.length
+  // Bought = gone. Whoever ticks it removes it for everyone; only what's still needed stays.
+  // The last ticked item can be put back for a few seconds, in case of a wrong tap.
+  async function bought(i: (typeof todo)[number]) {
+    setUndo({ name: i.name, added_by: i.added_by })
+    window.clearTimeout(undoTimer.current)
+    undoTimer.current = window.setTimeout(() => setUndo(null), 6000)
+    await backend.deleteItems([i.id])
+    await backend.log(snap.family.id, 'list', both(`${me.name} nupirko: ${i.name.toLowerCase()}.`, `${me.name} bought: ${i.name.toLowerCase()}.`))
+  }
+
   return (
     <>
       <Hero
         title={L('Pirkiniai', 'Shopping')}
         art={<ArtShopping />}
-        sub={total ? L(`Nupirkta ${done.length} iš ${total}`, `${done.length} of ${total} bought`) : L('Bendras visos šeimos sąrašas', "The whole family's list")}
-      >
-        {total > 0 && (
-          <span className="progress" aria-hidden="true">
-            <span style={{ width: `${(done.length / total) * 100}%` }} />
-          </span>
-        )}
-      </Hero>
+        sub={todo.length ? L(`Liko nupirkti: ${todo.length}`, `Still to buy: ${todo.length}`) : L('Bendras visos šeimos sąrašas', "The whole family's list")}
+      />
       <form className="add" onSubmit={add}>
         <input
           value={text}
@@ -89,23 +93,9 @@ export function Shopping({ snap, me }: { snap: Snapshot; me: Member }) {
         />
       )}
       {todo.length === 0 && <div className="empty">{L('Sąrašas tuščias. Viskas nupirkta.', 'The list is empty. Everything is bought.')}</div>}
-      {todo.length > 0 && (
-        <h3 className="group">
-          {L('Reikia nupirkti', 'To buy')} · {todo.length}
-        </h3>
-      )}
-      {[...todo, ...done].map((i, n) => (
-        <div key={i.id} style={{ display: 'contents' }}>
-        {n === todo.length && done.length > 0 && <h3 className="group">{L('Nupirkta', 'Bought')}</h3>}
-        <div key={i.id} className={'item' + (i.done ? ' done' : '')}>
-          <button
-            className="check"
-            aria-label={i.done ? L(`Grąžinti: ${i.name}`, `Put back: ${i.name}`) : L(`Nupirkta: ${i.name}`, `Bought: ${i.name}`)}
-            aria-pressed={i.done}
-            onClick={() => backend.updateItem(i.id, { done: !i.done })}
-          >
-            {i.done && icons.check}
-          </button>
+      {todo.map((i) => (
+        <div key={i.id} className="item">
+          <button className="check" aria-label={L(`Nupirkta: ${i.name}`, `Bought: ${i.name}`)} onClick={() => bought(i)} />
           <span className="name">
             <b>{i.name}</b>
             {i.added_by && (
@@ -119,12 +109,23 @@ export function Shopping({ snap, me }: { snap: Snapshot; me: Member }) {
             ×
           </button>
         </div>
-        </div>
       ))}
-      {done.length > 0 && (
-        <button className="btn quiet wide" style={{ marginTop: 10 }} onClick={() => backend.deleteItems(done.map((i) => i.id))}>
-          {L('Išvalyti nupirktus', 'Clear bought items')} ({done.length})
-        </button>
+      {undo && (
+        <div className="undo" role="status">
+          <span>
+            {icons.check} {L('Nupirkta', 'Bought')}: {undo.name}
+          </span>
+          <button
+            className="link-btn inline"
+            onClick={async () => {
+              const u = undo
+              setUndo(null)
+              await backend.addItem(snap.family.id, u.name, u.added_by ?? me.id)
+            }}
+          >
+            {L('Grąžinti', 'Undo')}
+          </button>
+        </div>
       )}
     </>
   )

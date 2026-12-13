@@ -22,7 +22,7 @@ W, H = 1920, 1080
 PH_H = 860  # phone height on screen
 PH_W = round(PH_H * 780 / 1688 / 2) * 2
 GAP = 120
-BG = "0x14213d"
+BG = "0x0d1526"
 HOLD = 1.2  # seconds on each scene's last frame, so it can be read
 Y = 140
 ROLE = {"Tėtis": "Tėtis", "Mama": "Mama", "Lukas": "Lukas (sūnus)", "Gabija": "Gabija (dukra)"}
@@ -120,6 +120,7 @@ more = json.load(open(f"{D}/more/scenes.json"))
 PLAN = [
     ("family", first[0], "Tėtis sukuria šeimą, Mama prisijungia su kodu", HOLD),
     ("lists", first[1], "Lapeliai ir pirkiniai – gyvai visuose telefonuose", HOLD),
+    ("import", more[4], "Mamos sąrašas iš Viber ir popierinis sąrašas – vienas bendras", HOLD),
     ("calendar", first[2], "Bendras kalendorius", HOLD),
     ("map", None, "Kur visi – gyvas šeimos žemėlapis", HOLD),
     ("ask", first[3], "Kas paims? Homeloop klausia arčiausiai esančio", 6.0),
@@ -132,7 +133,7 @@ PLAN = [
     ("pocket", first[6], "Kišenpinigiai: 100 taškų = 10 €", HOLD),
     ("language", first[7], "Šeima, pranešimai ir kalba", HOLD),
 ]
-PITCH = ["family", "lists", "map", "ask", "nobody", "child", "chores", "pocket"]
+PITCH = ["family", "lists", "import", "map", "ask", "nobody", "child", "chores", "pocket"]
 
 clips, lengths = {}, {}
 for key, src, title, hold in PLAN:

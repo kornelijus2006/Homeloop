@@ -4,6 +4,7 @@ More demo scenes for the pitch video, same family as record.py (Tėtis, Mama, Lu
   B. a place without an address: every adult is asked at once
   C. the reminder an hour before, for whoever agreed
   D. unassigned chores shared out fairly
+  E. Mama's list from Viber pasted, a paper list scanned; Tėtis in the shop ticks things off
 
   python3 tests/demo/record_more.py [base_url] [out_dir]
 
@@ -59,6 +60,16 @@ def family_seed(now_iso: str) -> str:
         localStorage.setItem('homeloop-lang', 'lt')
       }}
     """
+
+
+def paper_list(path):
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (900, 700), (246, 242, 230))
+    d = ImageDraw.Draw(img)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 56)
+    for i, line in enumerate(["Sviestas", "Kiaušiniai", "Bananai", "Ryžiai"]):
+        d.text((90, 80 + i * 140), line, fill=(30, 34, 52), font=font)
+    img.save(path)
 
 
 def add_pickup(page, child, place_text, when, as_typed=False):
@@ -192,6 +203,33 @@ if __name__ == "__main__":
             mama.get_by_role("button", name="Paskirstyti teisingai").click()
             expect(lukas.locator(".item.chore").first).to_be_visible(timeout=10_000)
             beat(lukas, 3.0)
+
+        # ---------- E. A list from Viber and a paper list, into one shared list ----------
+        photo = f"{OUT}/paper-list.png"
+        paper_list(photo)
+        tetis.get_by_role("navigation").get_by_role("button", name="Pirkiniai").click()
+        with Scene("Sąrašas iš Viber ir popierinis sąrašas – į vieną bendrą", "Mama", "Tėtis"):
+            mama.get_by_role("navigation").get_by_role("button", name="Pirkiniai").click()
+            beat(mama)
+            mama.get_by_role("button", name="Įklijuoti sąrašą").click()
+            beat(mama, 0.6)
+            mama.get_by_label("Sąrašo tekstas").fill("[2026-12-14 15:40] Mama: pienas, varškė\n- pomidorai\n- kava 2 vnt\n✓ duona")
+            beat(mama, 1.5)
+            mama.get_by_role("button", name="Peržiūrėti prekes").click()
+            beat(mama, 2.5)
+            mama.get_by_role("button", name=re.compile(r"^Pridėti \d")).click()
+            expect(tetis.locator(".item", has_text="Varškė")).to_be_visible(timeout=10_000)
+            beat(mama, 1.2)
+            mama.locator('input[type="file"][accept="image/*"]').set_input_files(photo)
+            expect(mama.locator(".review li").first).to_be_visible(timeout=90_000)
+            beat(mama, 2.5)
+            mama.get_by_role("button", name=re.compile(r"^Pridėti \d")).click()
+            expect(tetis.locator(".item", has_text="Kiaušiniai")).to_be_visible(timeout=10_000)
+            beat(tetis, 1.0)
+            for name in ("Varškė", "Kiaušiniai", "Pomidorai"):
+                tetis.get_by_role("button", name=f"Nupirkta: {name}").click()
+                beat(tetis, 0.8)
+            beat(mama, 2.0)
 
         paths = {n: pg.video.path() for n, pg in (("Tėtis", tetis), ("Mama", mama), ("Lukas", lukas))}
         ctx.close()
