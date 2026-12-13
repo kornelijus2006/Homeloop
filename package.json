@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "build:tick": "esbuild supabase/functions/tick/index.ts --bundle --format=esm --platform=neutral --target=es2022 --external:npm:* --outfile=supabase/functions/tick/dist.js",
-    "test:tick": "node tests/tick/run.mjs"
+    "test:tick": "node tests/tick/run.mjs",
+    "predev": "node scripts/copy-ocr.mjs",
+    "prebuild": "node scripts/copy-ocr.mjs"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
@@ -18,9 +20,12 @@
     "leaflet": "^1.9.4",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^5.1.1"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/lit": "^1.0.0",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
