@@ -78,4 +78,4 @@ Kodą rašiau su Claude kaip AI programavimo partneriu. Produkto sprendimai mano
 
 ## Ankstesnis darbas
 
-Iki 2026-12-10 08:00 buvo tik idėja ir interaktyvus vizualinis eskizas („Kartu“ prototipas), sukurtas kaip idėjos iliustracija. Šios repozitorijos kodas parašytas nuo nulio nuo 2026-12-10 08:00.
+Visas šios repozitorijos kodas parašytas nuo nulio nuo 2026-12-10 08:00.
